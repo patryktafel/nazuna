@@ -1,6 +1,25 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.114 - 29 listopada 2026
+---------------------------
+
+Wersja dla Linuksa, koniec wersji na Maca
+
+- Nazuna dla Linuksa: paczka .deb dla systemow 64-bitowych (Ubuntu, Debian,
+  Linux Mint i pochodne), budowana przy kazdym wydaniu razem z instalatorem
+  dla Windows. Ten sam program i te same funkcje co na Windows.
+- Linux: ustawianie Nazuny jako domyslnej przegladarki (xdg-settings),
+  przenoszenie zakladek z Chrome, Chromium, Edge, Brave, Vivaldi, Opery i
+  Firefoksa (takze zainstalowanych jako snap albo flatpak), ostrzezenie przy
+  pobieraniu paczek i programow (.deb, .rpm, .AppImage, .run).
+- Linux: Nazuna sprawdza, czy jest nowsza wersja, i na stronie "O Nazunie"
+  podaje paczke do pobrania. Instalacja paczki wymaga hasla administratora,
+  wiec aktualizacja nie instaluje sie sama.
+- Linux: Widevine dziala bez podpisu VMP castLabs, wiec czesc serwisow z DRM
+  moze odmowic odtwarzania.
+- Wersja na Maca nie jest juz budowana. Ostatnia paczka na Maca to 0.1.107.
+
 0.1.113 - 24 listopada 2026
 ---------------------------
 
