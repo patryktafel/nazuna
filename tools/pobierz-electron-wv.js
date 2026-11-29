@@ -18,24 +18,21 @@ const WERSJA = '44.10.1';
 const SUMY = {
   '44.10.1': {
     'win32-x64': 'f118d8b611998270acfdc85872d12203035078f07252a761822e9324223302e6',
-    'darwin-arm64': '4eeca8c117a778b4bfaa2ab90c82b62d119b23bff172da382e14aa289c5ddf33',
     'linux-x64': 'ee726ff1e8db21a1975b827063cb9d1f6fd024122d6ae07da4661451a00daa93'
   },
   '43.8.3': {
     'win32-x64': '87fb77020834178ab6c6cbb8362b761eb287a21bacd669c5ad0eaa3078cff9e2',
-    'darwin-arm64': '814b71cd20982363415c98bcb674ebe7dd38056b78178431777eb60e1c37d114',
     'linux-x64': '7b18a7753da4b5777eb3d32a59e305c239a21caf6aee9332e94970286034172b'
   }
 };
 
-/* Domyslnie pobieramy silnik dla Windows. Uruchomienie z argumentem --mac
-   sciaga wariant dla Macow z procesorem Apple, do osobnego folderu, zeby oba
-   mogly lezec obok siebie. */
-const NA_MACA = process.argv.includes('--mac');
+/* Domyslnie pobieramy silnik dla Windows. Uruchomienie z argumentem --linux
+   sciaga wariant dla Linuksa (x64), do osobnego folderu, zeby oba mogly lezec
+   obok siebie. */
 const NA_LINUKSA = process.argv.includes('--linux');
-const WARIANT = NA_MACA ? 'darwin-arm64' : (NA_LINUKSA ? 'linux-x64' : 'win32-x64');
-const FOLDER = NA_MACA ? 'electron-wv-mac' : (NA_LINUKSA ? 'electron-wv-linux' : 'electron-wv');
-const ZNACZNIK = NA_MACA ? 'Electron.app' : (NA_LINUKSA ? 'electron' : 'electron.exe');
+const WARIANT = NA_LINUKSA ? 'linux-x64' : 'win32-x64';
+const FOLDER = NA_LINUKSA ? 'electron-wv-linux' : 'electron-wv';
+const ZNACZNIK = NA_LINUKSA ? 'electron' : 'electron.exe';
 
 const PLIK = `electron-v${WERSJA}%2Bwvcus-${WARIANT}.zip`;
 const URL = `https://github.com/castlabs/electron-releases/releases/download/v${WERSJA}%2Bwvcus/${PLIK}`;
@@ -165,8 +162,8 @@ function adresPrzezApi() {
   }
   console.log('Rozpakowuję...');
   fs.mkdirSync(cel, { recursive: true });
-  if (NA_MACA || NA_LINUKSA) {
-    /* Paczki dla Maca i Linuksa zawieraja dowiazania symboliczne oraz pliki,
+  if (NA_LINUKSA) {
+    /* Paczka dla Linuksa zawiera dowiazania symboliczne oraz pliki,
        ktore musza zostac wykonywalne. Biblioteka adm-zip gubi jedno i drugie,
        po czym aplikacja nie daje sie uruchomic. Systemowy unzip to zachowuje. */
     const { execFileSync } = require('child_process');

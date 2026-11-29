@@ -17,13 +17,29 @@ const path = require('path');
 const data = require('./data');
 
 const MAC = process.platform === 'darwin';
+const LINUX = process.platform === 'linux';
 const LOCAL = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
 const ROAMING = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
 /* macOS: wszystkie przegladarki trzymaja profile w ~/Library/Application Support,
    foldery profili (Default, Profile N) i pliki maja te same nazwy co w Windows. */
 const MAC_AS = path.join(os.homedir(), 'Library', 'Application Support');
 
-const CHROMIUMY = MAC ? [
+/* Linux: profile leza w ~/.config, a przy przegladarkach zainstalowanych jako
+   snap albo flatpak - w ich wlasnych folderach w katalogu domowym. */
+const DOM = os.homedir();
+const KONFIG = process.env.XDG_CONFIG_HOME || path.join(DOM, '.config');
+function pierwszyIstniejacy(sciezki) {
+  for (const s of sciezki) { try { if (fs.existsSync(s)) return s; } catch (_) {} }
+  return sciezki[0];
+}
+
+const CHROMIUMY = LINUX ? [
+  { klucz: 'chrome', nazwa: 'Chrome', dir: pierwszyIstniejacy([path.join(KONFIG, 'google-chrome'), path.join(DOM, '.var', 'app', 'com.google.Chrome', 'config', 'google-chrome')]) },
+  { klucz: 'chromium', nazwa: 'Chromium', dir: pierwszyIstniejacy([path.join(KONFIG, 'chromium'), path.join(DOM, 'snap', 'chromium', 'common', 'chromium'), path.join(DOM, '.var', 'app', 'org.chromium.Chromium', 'config', 'chromium')]) },
+  { klucz: 'edge', nazwa: 'Edge', dir: path.join(KONFIG, 'microsoft-edge') },
+  { klucz: 'brave', nazwa: 'Brave', dir: pierwszyIstniejacy([path.join(KONFIG, 'BraveSoftware', 'Brave-Browser'), path.join(DOM, 'snap', 'brave', 'current', '.config', 'BraveSoftware', 'Brave-Browser'), path.join(DOM, '.var', 'app', 'com.brave.Browser', 'config', 'BraveSoftware', 'Brave-Browser')]) },
+  { klucz: 'vivaldi', nazwa: 'Vivaldi', dir: path.join(KONFIG, 'vivaldi') }
+] : MAC ? [
   { klucz: 'chrome', nazwa: 'Chrome', dir: path.join(MAC_AS, 'Google', 'Chrome') },
   { klucz: 'edge', nazwa: 'Edge', dir: path.join(MAC_AS, 'Microsoft Edge') },
   { klucz: 'brave', nazwa: 'Brave', dir: path.join(MAC_AS, 'BraveSoftware', 'Brave-Browser') },
@@ -34,14 +50,18 @@ const CHROMIUMY = MAC ? [
   { klucz: 'brave', nazwa: 'Brave', dir: path.join(LOCAL, 'BraveSoftware', 'Brave-Browser', 'User Data') },
   { klucz: 'vivaldi', nazwa: 'Vivaldi', dir: path.join(LOCAL, 'Vivaldi', 'User Data') }
 ];
-const OPERY = MAC ? [
+const OPERY = LINUX ? [
+  { klucz: 'opera', nazwa: 'Opera', dir: pierwszyIstniejacy([path.join(KONFIG, 'opera'), path.join(DOM, 'snap', 'opera', 'current', '.config', 'opera')]) }
+] : MAC ? [
   { klucz: 'opera', nazwa: 'Opera', dir: path.join(MAC_AS, 'com.operasoftware.Opera') },
   { klucz: 'operagx', nazwa: 'Opera GX', dir: path.join(MAC_AS, 'com.operasoftware.OperaGX') }
 ] : [
   { klucz: 'opera', nazwa: 'Opera', dir: path.join(ROAMING, 'Opera Software', 'Opera Stable') },
   { klucz: 'operagx', nazwa: 'Opera GX', dir: path.join(ROAMING, 'Opera Software', 'Opera GX Stable') }
 ];
-const FIREFOX_PROFILE = MAC
+const FIREFOX_PROFILE = LINUX
+  ? pierwszyIstniejacy([path.join(DOM, '.mozilla', 'firefox'), path.join(DOM, 'snap', 'firefox', 'common', '.mozilla', 'firefox'), path.join(DOM, '.var', 'app', 'org.mozilla.firefox', '.mozilla', 'firefox')])
+  : MAC
   ? path.join(MAC_AS, 'Firefox', 'Profiles')
   : path.join(ROAMING, 'Mozilla', 'Firefox', 'Profiles');
 

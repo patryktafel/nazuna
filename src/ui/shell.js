@@ -871,7 +871,7 @@ function renderToolbar() {
     if (b.dataset.icon !== ikona) { b.dataset.icon = ikona; setIcon(b, ikona); }
     const tryb = (state.settings && state.settings.motywStron) || 'system';
     const teraz = state.ciemneStrony ? 'ciemne' : 'jasne';
-    b.title = `Strony: ${teraz}${tryb === 'system' ? (MAC ? ' (jak w macOS)' : ' (jak w Windows)') : ''} · kliknij, aby ${state.ciemneStrony ? 'jasne' : 'ciemne'}`;
+    b.title = `Strony: ${teraz}${tryb === 'system' ? (MAC ? ' (jak w macOS)' : (api && api.platform === 'win32' ? ' (jak w Windows)' : ' (jak w systemie)')) : ''} · kliknij, aby ${state.ciemneStrony ? 'jasne' : 'ciemne'}`;
     b.setAttribute('aria-label', b.title);
   }
   document.body.classList.toggle('content-fullscreen', !!state.contentFullScreen);

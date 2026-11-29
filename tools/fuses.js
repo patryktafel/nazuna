@@ -1,8 +1,6 @@
 'use strict';
-/* Electron Fuses Nazuny - wspolne dla electron-builder.config.js (Windows,
-   Linux) i tools/after-pack.js (macOS, gdzie kolejnosc trzeba ustawic recznie:
-   fuses -> podpis VMP -> codesign). Opis kazdego przelacznika: komentarz przy
-   electronFuses w electron-builder.config.js.
+/* Electron Fuses Nazuny (Windows i Linux). Opis kazdego przelacznika: komentarz
+   przy electronFuses w electron-builder.config.js.
 
    Zestaw jest zgodny z wymaganiami podpisu VMP castLabs (FAQ castLabs):
    runAsNode false, cookie encryption true, NODE_OPTIONS false, inspect false,

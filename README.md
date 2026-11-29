@@ -1,6 +1,6 @@
 # Nazuna
 
-Przeglądarka internetowa dla Windows, zbudowana na silniku Chromium (Electron od castLabs, z obsługą Widevine). Stawia na prywatność, spokojny wygląd i brak zbędnych dodatków: bez kont, bez synchronizacji, bez wbudowanego AI.
+Przeglądarka internetowa dla Windows i Linuksa (Ubuntu, Debian i pochodne), zbudowana na silniku Chromium (Electron od castLabs, z obsługą Widevine). Stawia na prywatność, spokojny wygląd i brak zbędnych dodatków: bez kont, bez synchronizacji, bez wbudowanego AI.
 
 **Strona z prezentacją i pobieraniem:** https://patryktafel.github.io/nazuna-updates/
 **Wydania (instalatory):** https://github.com/patryktafel/nazuna-updates/releases
@@ -11,13 +11,23 @@ Przeglądarka internetowa dla Windows, zbudowana na silniku Chromium (Electron o
 - **Prywatność od pierwszego uruchomienia:** wbudowany bloker reklam i śledzenia (listy Ghostery, tryb Bezpieczny i Agresywny), osobne ciasteczka dla każdej strony (jak Total Cookie Protection w Firefoksie), DNT i GPC, ochrona WebRTC, DNS przez HTTPS, zaburzanie odcisku przeglądarki (canvas, WebGL, audio), ostrzeżenia przed stronami z wirusami i wyłudzaniem haseł.
 - **Ochrona sieci lokalnej:** strona z internetu musi zapytać o zgodę, zanim połączy się z urządzeniami w sieci domowej albo z programami na komputerze.
 - **Okno prywatne,** które niczego nie zapisuje na dysku.
-- **Serwisy z DRM:** Netflix, HBO Max, Prime Video (podpis VMP castLabs).
+- **Serwisy z DRM:** Netflix, HBO Max, Prime Video (podpis VMP castLabs, wersja dla Windows). Na Linuksie Widevine działa bez tego podpisu, więc część serwisów może odmówić odtwarzania.
 - **Rozszerzenia ze sklepu Chrome,** klucze dostępu (passkeys), podgląd PDF i JSON, przenoszenie zakładek z Chrome, Edge, Brave, Vivaldi, Opery i Firefoksa.
-- **Automatyczne aktualizacje** podpisanym instalatorem.
+- **Automatyczne aktualizacje** podpisanym instalatorem (Windows). Na Linuksie Nazuna informuje o nowej wersji, a paczkę .deb instaluje się samodzielnie.
+
+## Instalacja na Linuksie
+
+Paczka `.deb` dla systemów 64-bitowych (Ubuntu, Debian, Linux Mint i pochodne) jest w każdym wydaniu obok instalatora dla Windows.
+
+```
+sudo apt install ./nazuna_<wersja>_amd64.deb
+```
+
+Nazuna pojawia się potem w menu programów. Odinstalowanie: `sudo apt remove nazuna`.
 
 ## Gdzie są dane
 
-`%LOCALAPPDATA%\Nazuna`: zakładki, historia, ustawienia, ciasteczka i rozszerzenia. Folder można otworzyć z poziomu przeglądarki (Ustawienia > Zaawansowane).
+Windows: `%LOCALAPPDATA%\Nazuna`, Linux: `~/.config/Nazuna`. Są tam zakładki, historia, ustawienia, ciasteczka i rozszerzenia. Folder można otworzyć z poziomu przeglądarki (Ustawienia > Zaawansowane).
 
 Tryb przenośny: pusty plik `portable.txt` obok `Nazuna.exe` przenosi profil do folderu `Nazuna-Data` obok programu.
 
@@ -32,7 +42,7 @@ npm start                # uruchomienie z kodu
 npx electron-builder --config electron-builder.config.js --win nsis --publish never
 ```
 
-Instalator trafia do folderu `dist`.
+Instalator trafia do folderu `dist`. Paczkę `.deb` buduje się na Linuksie poleceniem `npm run dist:linux`.
 
 Wydania budują się automatycznie w GitHub Actions (`.github/workflows/release.yml`) po wypchnięciu znacznika wersji `vX.Y.Z`: podpis Authenticode, podpis VMP castLabs i publikacja w repozytorium `nazuna-updates`. Historia zmian: [CHANGELOG.txt](CHANGELOG.txt).
 

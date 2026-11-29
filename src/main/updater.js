@@ -25,9 +25,9 @@ function log(poziom, ...args) {
    Windows - to jedyna platforma, ktora ma instalator NSIS (electron-updater
    podmienia pliki wlasnie przez taki instalator). Wersja portable nie ma
    z czego sie aktualizowac (nie ma gdzie zapisac nowego pliku bez utraty
-   danych na pendrivie), a macOS/Linux buduja sie tu jako dir/deb, wiec ich
-   tez nie obejmujemy - do zmiany, gdyby te platformy dostaly wlasny target
-   z publikacja. */
+   danych na pendrivie). Linux ma paczke .deb, ktorej instalacja wymaga hasla
+   administratora, wiec tam Nazuna tylko sprawdza, czy jest nowsza wersja, i
+   podaje adres paczki (patrz sprawdzLinux). */
 function dostepny() {
   return app.isPackaged && process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_DIR;
 }
@@ -134,6 +134,41 @@ function bladAktualizacji(err) {
   ustaw({ status: 'blad', komunikat: zdanie || 'Nieznany błąd' });
 }
 
+/* Linux: zainstalowana z paczki .deb. Pytamy GitHuba o najnowsze wydanie i
+   porownujemy numery; nic nie pobieramy i nic nie instalujemy sami. */
+const WYDANIA_LINUX = 'https://api.github.com/repos/patryktafel/nazuna-updates/releases/latest';
+function linuxReczny() {
+  return app.isPackaged && process.platform === 'linux';
+}
+function nowsza(a, b) {
+  const x = String(a).split('.').map((n) => parseInt(n, 10) || 0);
+  const y = String(b).split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
+  return false;
+}
+async function sprawdzLinux() {
+  ustaw({ status: 'sprawdzanie', komunikat: null });
+  try {
+    const { net } = require('electron');
+    const odp = await net.fetch(WYDANIA_LINUX, { headers: { Accept: 'application/vnd.github+json' } });
+    if (!odp.ok) throw new Error(`Response code ${odp.status}`);
+    const wydanie = await odp.json();
+    const wersja = String(wydanie.tag_name || '').replace(/^v/, '');
+    const paczka = (wydanie.assets || []).find((p) => /_amd64\.deb$/i.test(p.name || ''));
+    const adres = paczka ? String(paczka.browser_download_url || '') : '';
+    log('info', 'sprawdzLinux: najnowsze wydanie', wersja, 'paczka .deb:', !!paczka);
+    if (wersja && paczka && nowsza(wersja, app.getVersion()) && adres.startsWith('https://github.com/patryktafel/nazuna-updates/')) {
+      ustaw({ status: 'recznie', wersja, adres });
+    } else {
+      ustaw({ status: 'aktualna' });
+    }
+  } catch (err) {
+    log('error', 'sprawdzLinux:', err && err.message);
+    bladAktualizacji(err);
+  }
+  return stanAktualizacji;
+}
+
 function ustaw(patch) {
   stanAktualizacji = { ...stanAktualizacji, ...patch };
   if (nasluchujacy) { try { nasluchujacy(stanAktualizacji); } catch (_) {} }
@@ -145,6 +180,12 @@ function init(onZmiana) {
   nasluchujacy = onZmiana;
   log('info', 'init() start, app.getVersion()=', app.getVersion(), 'dostepny()=', dostepny());
 
+  if (linuxReczny()) {
+    ustaw({ status: 'gotowa' });
+    const pierwsze = setTimeout(() => { sprawdzLinux().catch(() => {}); }, 20 * 1000);
+    if (pierwsze.unref) pierwsze.unref();
+    return;
+  }
   if (!dostepny()) { ustaw({ status: 'niedostepna' }); return; }
 
   try {
@@ -187,6 +228,7 @@ function init(onZmiana) {
 
 async function sprawdz(zrodlo) {
   log('info', 'sprawdz() wywolane, zrodlo=', zrodlo || '(brak)', 'autoUpdater gotowy=', !!autoUpdater);
+  if (linuxReczny()) return sprawdzLinux();
   if (!autoUpdater) return stanAktualizacji;
   try {
     const wynik = await autoUpdater.checkForUpdates();

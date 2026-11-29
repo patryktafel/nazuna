@@ -4,6 +4,8 @@ function opisAktualizacji(stan) {
   switch ((stan || {}).status) {
     case 'niedostepna':
       return { tekst: 'Automatyczne aktualizacje działają tylko w zainstalowanej wersji dla Windows (nie w wersji przenośnej ani w tej kopii).', tag: ['brak', 'low'], przycisk: null };
+    case 'recznie':
+      return { tekst: `Dostępna nowa wersja ${esc(stan.wersja || '')}. W wersji dla Linuksa aktualizację instaluje się samodzielnie: pobierz paczkę .deb i otwórz ją.`, tag: ['dostępna', 'warn'], przycisk: { id: 'updPaczka', label: 'Pobierz paczkę .deb', adres: stan.adres } };
     case 'sprawdzanie':
       return { tekst: 'Sprawdzanie dostępności nowej wersji...', tag: ['sprawdzanie', 'warn'], przycisk: null };
     case 'aktualna':
@@ -36,6 +38,7 @@ function rysujAktualizacje(stan) {
       if (o.przycisk.id === 'updCheck') api.invoke('app.updateCheck');
       else if (o.przycisk.id === 'updDownload') api.send('app.updateDownload');
       else if (o.przycisk.id === 'updInstall') api.send('app.updateInstall');
+      else if (o.przycisk.id === 'updPaczka' && o.przycisk.adres) api.send('nav.go', { input: o.przycisk.adres });
     });
   }
 }

@@ -28,8 +28,7 @@ function python(args) {
   throw new Error('nie znaleziono Pythona');
 }
 
-/* Podpis VMP folderu z gotowym programem. Wolane z afterSign (Windows) i z
-   tools/after-pack.js (macOS, przed codesign). */
+/* Podpis VMP folderu z gotowym programem. Wolane z afterSign (Windows). */
 function podpiszVmp(dir) {
   if (process.env.NAZUNA_BEZ_VMP) { console.log('  • podpis VMP pominiety (NAZUNA_BEZ_VMP)'); return; }
   try {

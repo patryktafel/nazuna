@@ -7,15 +7,9 @@ const path = require('path');
    electron-wv (pobiera ją tools/pobierz-electron-wv.js).
    Gdyby jej zabrakło, budujemy na zwykłym Electronie z node_modules, tylko
    bez odtwarzania serwisów z DRM. */
-const NA_MACA = process.argv.includes('--mac');
 const NA_LINUKSA = process.argv.includes('--linux');
 
 function electronDist() {
-  if (NA_MACA) {
-    const mac = path.join(__dirname, 'electron-wv-mac');
-    if (fs.existsSync(path.join(mac, 'Electron.app'))) return 'electron-wv-mac';
-    return 'node_modules/electron/dist';
-  }
   if (NA_LINUKSA) {
     const lin = path.join(__dirname, 'electron-wv-linux');
     if (fs.existsSync(path.join(lin, 'electron'))) return 'electron-wv-linux';
@@ -108,10 +102,8 @@ module.exports = {
   /* Wartosci w tools/fuses.js. grantFileProtocolExtraPrivileges: true od 0.1.104,
      bo podpis VMP castLabs (Netflix, HBO Max, Disney+...) przyjmuje tylko zestaw
      fuses z FAQ castLabs. Dotyczy tylko plikow HTML otwieranych z dysku
-     (file://); pasek i strony Nazuny ida przez nazuna://.
-     macOS: fuses ustawia tools/after-pack.js, bo tam musza powstac przed
-     podpisem VMP, a electron-builder ustawia je dopiero po afterPack. */
-  electronFuses: NA_MACA ? undefined : require('./tools/fuses'),
+     (file://); pasek i strony Nazuny ida przez nazuna://. */
+  electronFuses: require('./tools/fuses'),
   /* Sprawdzone pomiarem, zeby nikt nie probowal tego ponownie: przy tej
      zawartosci 'normal' i 'maximum' daja plik tej samej wielkosci (okolo
      92 MB), wiec i rozpakowuja sie tak samo dlugo. 'store' rozpakowuje sie
@@ -158,42 +150,7 @@ module.exports = {
     include: 'build/installer.nsh',
     artifactName: 'Nazuna-${version}-Instalator.${ext}'
   },
-  /* macOS (Mac z procesorem Apple). Bez platnego certyfikatu Apple: identity null
-     wylacza podpis electron-buildera, a tools/after-pack.js sklada wszystko w
-     wymaganej kolejnosci: fuses, podpis VMP castLabs, podpis lokalny (ad-hoc,
-     codesign -s -). Bez zadnego podpisu macOS na procesorach Apple w ogole nie
-     uruchamia programu. Pierwsze uruchomienie wymaga potwierdzenia w
-     Ustawieniach systemowych > Prywatnosc i ochrona > "Otworz mimo to".
-     .dmg do instalacji przeciagnieciem, .zip pod przyszle aktualizacje.
-     Electron 44 wymaga macOS 12 lub nowszego. */
-  mac: {
-    target: [{ target: 'dmg', arch: ['arm64'] }, { target: 'zip', arch: ['arm64'] }],
-    icon: 'build/icon.png',
-    category: 'public.app-category.productivity',
-    darkModeSupport: true,
-    identity: null,
-    hardenedRuntime: false,
-    gatekeeperAssess: false,
-    artifactName: 'Nazuna-${version}-Mac.${ext}',
-    /* Rejestracja w systemie jako przegladarka (adresy http/https) i program do
-       otwierania stron .html i plikow PDF - bez tego macOS nie pozwala wybrac
-       Nazuny jako domyslnej przegladarki. */
-    protocols: [{ name: 'Web', schemes: ['http', 'https'] }],
-    fileAssociations: [{ ext: ['html', 'htm', 'xhtml'], role: 'Viewer' }, { ext: 'pdf', role: 'Viewer' }],
-    extendInfo: {
-      NSHumanReadableCopyright: '',
-      LSMinimumSystemVersion: '12.0',
-      /* Bez tych opisow macOS zamyka program, gdy strona poprosi o kamere albo
-         mikrofon (np. wideorozmowa). */
-      NSCameraUsageDescription: 'Strona internetowa prosi o dostęp do kamery.',
-      NSMicrophoneUsageDescription: 'Strona internetowa prosi o dostęp do mikrofonu.',
-      NSBluetoothAlwaysUsageDescription: 'Strona internetowa prosi o dostęp do urządzenia Bluetooth.'
-    }
-  },
-  dmg: {
-    artifactName: 'Nazuna-${version}-Mac.${ext}'
-  },
-  /* Ubuntu i pochodne. Paczka .deb instaluje sie dwuklikiem i sama dodaje
+  /* Ubuntu, Debian i pochodne. Paczka .deb instaluje sie dwuklikiem i sama dodaje
      ikone do menu programow. Nie robimy AppImage, bo na nowszych Ubuntu wymaga
      doinstalowania biblioteki libfuse2 i bez niej nie dzieje sie nic, co jest
      najgorszym mozliwym bledem dla kogos, kto tylko chce potestowac. */
@@ -212,7 +169,12 @@ module.exports = {
     maintainer: 'Nazuna <nazuna@localhost>',
     // Zaleznosci, ktorych Chromium wymaga, a ktorych goly Ubuntu serwerowy
     // moze nie miec. Na zwyklym pulpicie sa juz zainstalowane.
-    depends: ['libgtk-3-0', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils', 'libatspi2.0-0', 'libdrm2', 'libgbm1', 'libxcb-dri3-0']
+    depends: ['libgtk-3-0', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils', 'libatspi2.0-0', 'libdrm2', 'libgbm1', 'libxcb-dri3-0',
+      // Dzwiek: bez tej biblioteki program w ogole sie nie uruchamia (swieze Ubuntu jej nie ma).
+      // Od Ubuntu 24.04 paczka nazywa sie libasound2t64, wczesniej i w Debianie libasound2.
+      'libasound2 | libasound2t64',
+      // Szyfrowanie ciasteczek kluczem z systemowego pęku kluczy.
+      'libsecret-1-0', 'libuuid1']
   },
 
   portable: {

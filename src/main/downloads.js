@@ -61,9 +61,11 @@ function safeFilename(raw) {
 
 // macOS: obrazy dyskow, instalatory, paczki aplikacji i skrypty AppleScript/Automatora.
 const RISKY_MAC = new Set(['.dmg', '.pkg', '.mpkg', '.app', '.command', '.workflow', '.scpt', '.scptd', '.applescript', '.webloc']);
+// Linux: paczki instalacyjne, programy do uruchomienia wprost i wpisy menu.
+const RISKY_LINUX = new Set(['.deb', '.rpm', '.appimage', '.run', '.bin', '.desktop', '.flatpakref', '.snap']);
 function isRisky(filename) {
   const ext = path.extname(filename).toLowerCase();
-  return RISKY.has(ext) || (process.platform === 'darwin' && RISKY_MAC.has(ext));
+  return RISKY.has(ext) || (process.platform === 'darwin' && RISKY_MAC.has(ext)) || (process.platform === 'linux' && RISKY_LINUX.has(ext));
 }
 
 /* Sciezki, ktore juz komus przydzielilismy w tym uruchomieniu, ale plik dla

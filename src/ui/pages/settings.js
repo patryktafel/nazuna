@@ -1,6 +1,10 @@
 const page = document.getElementById('page');
 let cfg = null;
 
+/* System, na ktorym dziala Nazuna - do tekstow typu "Jak w Windows". */
+const PLATFORMA = window.nazuna && window.nazuna.platform;
+const JAK_W_SYSTEMIE = PLATFORMA === 'darwin' ? 'Jak w macOS' : (PLATFORMA === 'win32' ? 'Jak w Windows' : 'Jak w systemie');
+
 /* Zestawy plam koloru w tle Lawendowej mgly (theme.css, data-mgla). */
 const KOLORY_MGLY = [['lawenda', 'Lawenda', '#7b63e0'], ['roz', 'Róż', '#d977b6'], ['morski', 'Morski', '#3f74e0']];
 
@@ -183,7 +187,7 @@ function render() {
         <div class="body"><div class="title">Wygląd stron</div>
           <div class="sub">Strony, które mają ciemny tryb, przełączą się same. Szybko zmienisz to też przyciskiem słońca i księżyca na pasku</div></div>
         <div class="ctl"><select class="field" data-key="motywStron" style="width:170px">
-          <option value="system" ${v.motywStron !== 'light' && v.motywStron !== 'dark' ? 'selected' : ''}>${window.nazuna && window.nazuna.platform === 'darwin' ? 'Jak w macOS' : 'Jak w Windows'}</option>
+          <option value="system" ${v.motywStron !== 'light' && v.motywStron !== 'dark' ? 'selected' : ''}>${JAK_W_SYSTEMIE}</option>
           <option value="light" ${v.motywStron === 'light' ? 'selected' : ''}>Jasne</option>
           <option value="dark" ${v.motywStron === 'dark' ? 'selected' : ''}>Ciemne</option>
         </select></div>
@@ -365,7 +369,7 @@ async function refreshTabSleepInfo() {
   node.textContent = `${st.sleeping} z ${st.total} otwartych kart śpi teraz w tle. Obecny próg bezczynności: ${progMin} min (wolnej pamięci w systemie: ${wolnegoProc}%).`;
 }
 
-const SYSTEM = window.nazuna && window.nazuna.platform === 'darwin' ? 'macOS' : 'Windows';
+const SYSTEM = PLATFORMA === 'darwin' ? 'macOS' : (PLATFORMA === 'win32' ? 'Windows' : 'systemie');
 async function refreshDefaultBrowserInfo() {
   const node = document.getElementById('defaultBrowserInfo');
   const card = document.getElementById('defaultBrowserCard');

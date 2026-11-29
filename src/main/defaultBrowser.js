@@ -22,6 +22,15 @@ const { execFile } = require('child_process');
 
 const PROG_ID = 'NazunaHTML';
 const NAZWA_REJESTRACJI = 'Nazuna';
+/* Linux: wpis programu w menu (plik .desktop z paczki .deb). Domyslna przegladarke
+   czyta i ustawia systemowe narzedzie xdg-settings; dziala bez pytania o haslo. */
+const WPIS_LINUX = 'nazuna.desktop';
+function xdg(args) {
+  return new Promise((resolve) => {
+    execFile('xdg-settings', args, { timeout: 8000 }, (err, stdout) => resolve(err ? null : String(stdout).trim()));
+  });
+}
+
 const KLUCZ_HTTP = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\UrlAssociations\\http\\UserChoice';
 
 function odczytajProgId(klucz) {
@@ -37,6 +46,10 @@ function odczytajProgId(klucz) {
 async function status() {
   // macOS: system sam pyta uzytkownika o zgode przy zmianie domyslnej przegladarki.
   if (process.platform === 'darwin') return { obslugiwane: app.isPackaged, domyslna: app.isDefaultProtocolClient('http') && app.isDefaultProtocolClient('https') };
+  if (process.platform === 'linux') {
+    if (!app.isPackaged) return { obslugiwane: false, domyslna: false };
+    return { obslugiwane: true, domyslna: (await xdg(['get', 'default-web-browser'])) === WPIS_LINUX };
+  }
   if (process.platform !== 'win32') return { obslugiwane: false, domyslna: false };
   const progId = await odczytajProgId(KLUCZ_HTTP).catch(() => null);
   return { obslugiwane: true, domyslna: progId === PROG_ID };
@@ -45,6 +58,10 @@ async function status() {
 function otworzUstawienia() {
   if (process.platform === 'darwin') {
     if (app.isPackaged) { app.setAsDefaultProtocolClient('http'); app.setAsDefaultProtocolClient('https'); }
+    return;
+  }
+  if (process.platform === 'linux') {
+    if (app.isPackaged) xdg(['set', 'default-web-browser', WPIS_LINUX]);
     return;
   }
   if (process.platform !== 'win32') return;
