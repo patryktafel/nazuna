@@ -1,6 +1,23 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.115 - 30 listopada 2026
+---------------------------
+
+Pytanie o otwarcie innej aplikacji w stylu Nazuny
+
+- Pytanie, czy strona moze otworzyc inna aplikacje (np. powrot z logowania
+  do programu na komputerze), jest teraz okienkiem pod paskiem adresu, w
+  wygladzie Nazuny, zamiast systemowego okna komunikatu. Dziala we
+  wszystkich wygladach. Gdy system zna nazwe programu, okienko ja podaje.
+- Nowy przelacznik "Zawsze pozwalaj stronie otwierac te aplikacje". Zgoda
+  jest zapamietywana osobno dla kazdej pary strona i program, tylko po
+  wybraniu "Otworz". W oknie prywatnym przelacznika nie ma.
+- Zabezpieczenia bez zmian: przyciski reaguja po krotkiej chwili, Enter
+  wybiera "Anuluj", a po anulowaniu strona przez 10 sekund nie moze zapytac
+  ponownie. Strona z zapamietana zgoda uruchamia program najwyzej raz na
+  3 sekundy.
+
 0.1.114 - 29 listopada 2026
 ---------------------------
 
