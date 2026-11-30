@@ -1,6 +1,20 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.116 - 30 listopada 2026
+---------------------------
+
+Lista zapamietanych zgod stron
+
+- Ustawienia: nowa karta "Zapamietane zgody stron". Pokazuje wybory
+  zapamietane przy pytaniach stron (kamera i mikrofon, powiadomienia,
+  lokalizacja, siec lokalna, otwieranie programow i pozostale) razem z
+  informacja, czy dana rzecz jest dozwolona, czy zablokowana.
+- Kazdy wybor mozna usunac osobno albo wszystkie naraz. Po usunieciu strona
+  pyta ponownie.
+- W oknie prywatnym karta jest ukryta, bo okno prywatne niczego nie
+  zapisuje na stale.
+
 0.1.115 - 30 listopada 2026
 ---------------------------
 
