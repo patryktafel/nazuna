@@ -1988,6 +1988,40 @@ function wyborKontaPrompt(payload) {
   });
 }
 
+/* Strona chce otworzyc inna aplikacje jej wlasnym protokolem (np. powrot z
+   logowania do programu na komputerze). Pytanie w stylu Nazuny zamiast
+   systemowego okna komunikatu. */
+function protokolPrompt(payload) {
+  const nazwa = payload.aplikacja || '';
+  const node = panel(`<div class="prompt protokol">
+      <h3>${iconSvg('window')} ${nazwa ? `Otworzyć aplikację ${escapeHtml(nazwa)}?` : 'Otworzyć inną aplikację?'}</h3>
+      <p>${nazwa
+        ? `Ta strona chce otworzyć aplikację <b>${escapeHtml(nazwa)}</b>.`
+        : `Ta strona chce otworzyć aplikację obsługującą adresy <b>${escapeHtml(payload.schemat || '')}:</b>`}</p>
+      <p class="sub adres">${escapeHtml(payload.adres || '')}</p>
+      <div class="row">
+        <button class="btn" data-otworz="0" disabled>Anuluj</button>
+        <button class="btn primary" data-otworz="1" disabled>Otwórz</button>
+      </div>
+    </div>`);
+  openPanel('protokol', node, el.omnibox.getBoundingClientRect(), { align: 'left' });
+  /* Jak przy prosbach o uprawnienia: przez chwile przyciski nie reaguja, zeby
+     klikniecie zaczete na stronie nie trafilo od razu w "Otworz". Fokus
+     dostaje "Anuluj", wiec Enter nie uruchamia obcej aplikacji. */
+  const pokazanoAt = performance.now();
+  const ZWLOKA_MS = 700;
+  setTimeout(() => {
+    node.querySelectorAll('[data-otworz]').forEach((b) => { b.disabled = false; });
+    const anuluj = node.querySelector('[data-otworz="0"]');
+    if (anuluj && node.isConnected) anuluj.focus({ preventScroll: true });
+  }, ZWLOKA_MS);
+  node.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-otworz]');
+    if (!b || b.disabled || performance.now() - pokazanoAt < ZWLOKA_MS) return;
+    api.send('protokol.odpowiedz', { key: payload.key, otworz: b.dataset.otworz === '1' });
+  });
+}
+
 function permissionPrompt(payload) {
   const labels = {
     media: ['Dostęp do kamery i mikrofonu', 'camera'],
@@ -2171,6 +2205,7 @@ api.on('popover:show', ({ name, payload }) => {
   if (name === 'context') showContextMenu(payload);
   else if (name === 'permission') permissionPrompt(payload);
   else if (name === 'wybor-konta') wyborKontaPrompt(payload);
+  else if (name === 'protokol') protokolPrompt(payload);
   else if (name === 'downloads') { api.invoke('downloads.list').then((l) => { downloadsCache = l; downloadsPanel(); }); }
   else if (name === 'ext-popup') { closePopover(true); document.body.classList.add('expanded'); }
 });

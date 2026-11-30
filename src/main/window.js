@@ -825,6 +825,8 @@ class AppWindow {
     this._syncQueued = false;
     this._permissionResolvers = new Map();
     this._wyborKontaResolvers = new Map();
+    // Otwarte pytanie "otworzyc inna aplikacje?" (patrz handleExternalProtocol).
+    this._protokolPytanie = null;
     // Karta trzymana "na zapas", patrz _prepareSpare() i newTab() nizej.
     this._spareTab = null;
     // Warstwa powiadomien w rogu (patrz pokazToast nizej) - tworzona dopiero,
@@ -1591,6 +1593,8 @@ class AppWindow {
   /* -------------------------------------------------------------- popovers */
 
   openPopover(name, payload = {}) {
+    // Inne okienko zastepuje pytanie o otwarcie aplikacji: to pytanie przepada.
+    if (name !== 'protokol') this.anulujProtokol();
     this.popover = name;
     this.setExpanded(true);
     this.send('popover:show', { name, payload });
@@ -1600,6 +1604,8 @@ class AppWindow {
   closePopover() {
     // Zamkniete okienko wyboru konta (Esc, klik obok) = anulowane logowanie.
     for (const [k, r] of this._wyborKontaResolvers) { this._wyborKontaResolvers.delete(k); r(null); }
+    // Zamkniete pytanie o otwarcie aplikacji (Esc, klik obok) = "Anuluj".
+    this.anulujProtokol();
     const had = !!this.popover;
     this.popover = null;
     this.send('popover:hide');          // zawsze, zeby interfejs nie zostal z wiszacym okienkiem
@@ -1720,28 +1726,40 @@ class AppWindow {
   handleExternalProtocol(target) {
     // Jedno pytanie naraz. Strona ponawiajaca przekierowanie w petli
     // otwierala inaczej cala serie identycznych okienek, jedno na drugim.
-    if (this._pytanieOProtokol || !this.win || this.win.isDestroyed()) return;
+    if (this._protokolPytanie || !this.win || this.win.isDestroyed()) return;
     let schemat = target;
     try { schemat = new URL(target).protocol.replace(/:$/, ''); } catch (_) { /* zostaw surowy adres */ }
     // Schematy uzywane w atakach na Windows (jak w Chrome) - bez pytania, nigdy.
     if (ZAKAZANE_PROTOKOLY.has(String(schemat).toLowerCase())) return;
     // Po "Anuluj" strona nie moze od razu zasypac nas kolejnym pytaniem.
     if (Date.now() < (this._protokolCiszaDo || 0)) return;
-    this._pytanieOProtokol = true;
-    dialog.showMessageBox(this.win, {
-      type: 'question',
-      buttons: ['Otwórz', 'Anuluj'],
-      // Enter nie moze od razu odpalic obcej aplikacji.
-      defaultId: 1,
-      cancelId: 1,
-      noLink: true,
-      title: 'Otworzyć w innej aplikacji?',
-      message: `Ta strona chce otworzyć aplikację obsługującą adresy "${schemat}:".`,
-      detail: target.length > 200 ? `${target.slice(0, 200)}...` : target
-    }).then((res) => {
-      if (res.response === 0) shell.openExternal(target).catch(() => {});
-      else this._protokolCiszaDo = Date.now() + 10000;
-    }).catch(() => {}).finally(() => { this._pytanieOProtokol = false; });
+    // Nazwa programu zarejestrowanego w systemie dla tego protokolu (gdy system ja zna).
+    let aplikacja = '';
+    try { aplikacja = String(app.getApplicationNameForProtocol(target) || '').trim().slice(0, 80); } catch (_) {}
+    /* Pytanie jest okienkiem paska (jak prosby o uprawnienia), wiec wyglada
+       tak samo jak reszta Nazuny w kazdym wygladzie. Adres docelowy zostaje
+       w procesie glownym: pasek odsyla tylko klucz i odpowiedz. */
+    const key = `protokol|${Date.now()}`;
+    this._protokolPytanie = { key, target };
+    this.openPopover('protokol', {
+      key, schemat: String(schemat).slice(0, 60), aplikacja,
+      adres: target.length > 200 ? `${target.slice(0, 200)}...` : target
+    });
+  }
+
+  odpowiedzProtokol(key, otworz) {
+    const pytanie = this._protokolPytanie;
+    if (!pytanie || pytanie.key !== key) return;
+    this._protokolPytanie = null;
+    if (otworz === true) shell.openExternal(pytanie.target).catch(() => {});
+    else this._protokolCiszaDo = Date.now() + 10000;
+    this.closePopover();
+  }
+
+  anulujProtokol() {
+    if (!this._protokolPytanie) return;
+    this._protokolPytanie = null;
+    this._protokolCiszaDo = Date.now() + 10000;
   }
 
   resolvePermission(key, answer, remember) {

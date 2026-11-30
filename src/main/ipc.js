@@ -231,13 +231,14 @@ const handlers = {
   'menu.close': (win) => { win.closePopover(); win.closeExtensionPopup(); },
   'ui.expand': (win) => win.setExpanded(true),
   'ui.collapse': (win) => { if (!win.popover) win.setExpanded(false); },
-  'ui.popover': (win, p) => { win.popover = p.name || null; win.setExpanded(!!p.name); },
+  'ui.popover': (win, p) => { if (p.name !== 'protokol') win.anulujProtokol(); win.popover = p.name || null; win.setExpanded(!!p.name); },
   // Esc w panelu otwartym z klawiatury: fokus wraca na przycisk paska, nie na strone.
   'ui.fokusPaska': (win) => { try { win.shell.focus(); } catch (_) {} },
   'menu.action': (win, p) => menuAction(win, p.id, p.value),
   'context.action': (win, p) => W.runContextAction(win, p.id),
   'permission.answer': (win, p) => win.resolvePermission(p.key, p.answer, p.remember),
   'klucz.wybor': (win, p) => win.odpowiedzWyborKonta(p.key, p.id),
+  'protokol.odpowiedz': (win, p) => win.odpowiedzProtokol(String(p.key), p.otworz === true),
 
   /* ----------------------------------------------------------- bookmarks */
   'bookmarks.toggle': (win) => win.toggleBookmark(),
