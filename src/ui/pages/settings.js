@@ -90,6 +90,62 @@ function kartaImportu() {
     </div>`;
 }
 
+/* Zapamietane zgody stron (zgody.lista / zgody.usun). Pobierane przy otwarciu
+   strony i po kazdym usunieciu; trzymane tu z tego samego powodu co importy. */
+let zgody = null;
+let zgodySzukam = false;
+const NAZWY_ZGOD = {
+  media: 'Kamera i mikrofon', geolocation: 'Lokalizacja', notifications: 'Powiadomienia',
+  'clipboard-read': 'Odczyt schowka', 'local-network': 'Sieć lokalna i programy na tym komputerze',
+  'display-capture': 'Udostępnianie ekranu', midi: 'Urządzenia MIDI', midiSysex: 'Urządzenia MIDI',
+  hid: 'Urządzenia HID', serial: 'Port szeregowy', usb: 'Urządzenia USB',
+  'idle-detection': 'Wykrywanie bezczynności', 'storage-access': 'Ciasteczka elementu osadzonego',
+  'window-management': 'Układ monitorów', 'window-placement': 'Układ monitorów',
+  fileSystem: 'Dostęp do pliku lub folderu', 'file-system': 'Dostęp do pliku lub folderu'
+};
+function opisZgody(z) {
+  let nazwa = NAZWY_ZGOD[z.rodzaj] || `Uprawnienie: ${z.rodzaj}`;
+  if (z.rodzaj.startsWith('protokol:')) nazwa = `Otwieranie programu (adresy ${z.rodzaj.slice(9)}:)`;
+  let strona = z.klucz, dodatek = '';
+  const i = z.klucz.indexOf('>');
+  if (i > 0) {
+    strona = z.klucz.slice(0, i);
+    const reszta = z.klucz.slice(i + 1);
+    dodatek = z.rodzaj === 'storage-access' ? `element z ${reszta}` : reszta;
+  }
+  return { strona, tekst: `${nazwa}${dodatek ? ` · ${dodatek}` : ''}` };
+}
+/* Zgoda mogla dojsc w innej karcie, gdy Ustawienia byly otwarte w tle. */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !cfg || cfg.prywatne || zgody === null) return;
+  api.invoke('zgody.lista').then((l) => {
+    if (JSON.stringify(l || []) === JSON.stringify(zgody)) return;
+    zgody = l || []; render();
+  }).catch(() => {});
+});
+function kartaZgod() {
+  if (cfg.prywatne) return '';
+  let wiersze;
+  if (zgody === null) wiersze = '<div class="row"><div class="body"><div class="sub">Wczytuję...</div></div></div>';
+  else if (!zgody.length) wiersze = '<div class="row"><div class="body"><div class="title">Brak zapamiętanych zgód</div><div class="sub">Pojawią się tutaj, gdy przy pytaniu strony zostanie zaznaczone zapamiętanie wyboru</div></div></div>';
+  else wiersze = `<div class="ust-zgody">${zgody.map((z, nr) => {
+    const o = opisZgody(z);
+    return `<div class="row">
+        <div class="body"><div class="title">${esc(o.strona)}</div><div class="sub">${esc(o.tekst)} · <b>${z.wartosc === 'allow' ? 'dozwolone' : 'zablokowane'}</b></div></div>
+        <div class="ctl"><button class="btn" data-zgoda="${nr}">Usuń</button></div>
+      </div>`;
+  }).join('')}</div>
+    <div class="row">
+      <div class="body"><div class="title">Wszystkie zapamiętane zgody</div><div class="sub">Zapisanych wyborów: ${zgody.length}</div></div>
+      <div class="ctl"><button class="btn danger" id="usunZgody">Usuń wszystkie</button></div>
+    </div>`;
+  return `<div class="card" id="kartaZgod">
+      ${naglowek('lock', 'Zapamiętane zgody stron')}
+      ${wiersze}
+      <div class="hint">Wybory zapamiętane przy pytaniach stron: kamera, powiadomienia, lokalizacja, sieć lokalna, otwieranie programów. Po usunięciu strona zapyta ponownie.</div>
+    </div>`;
+}
+
 function render() {
   const v = cfg.values;
   // Przerysowanie (np. zmiana motywu systemu) nie moze skasowac tekstu, ktory ktos wlasnie pisze.
@@ -211,6 +267,7 @@ function render() {
       ${toggleRow('passkeys', 'Klucze dostępu (passkeys)', 'Logowanie odciskiem palca, PIN-em albo kodem z telefonu, zamiast hasła. Przy kilku kontach na jednym kluczu Nazuna pokaże listę do wyboru. Gdy wyłączone, strony od razu pokazują pole na hasło. Zmiana działa od nowej karty')}
     </div>
 
+    ${kartaZgod()}
     <div class="card">
       ${naglowek('shield', 'Blokowanie treści')}
       ${toggleRow('adblockEnabled', 'Bloker reklam i skryptów śledzących', 'Wbudowany, działa bez rozszerzeń. Pojedyncze strony można wyłączyć tarczą w pasku adresu')}
@@ -300,6 +357,24 @@ function render() {
     importySzukam = true;
     api.invoke('import.wykryj').catch(() => []).then((l) => { importy = l || []; render(); });
   }
+  if (zgody === null && !zgodySzukam && !cfg.prywatne) {
+    zgodySzukam = true;
+    api.invoke('zgody.lista').catch(() => []).then((l) => { zgody = l || []; render(); });
+  }
+  page.querySelectorAll('[data-zgoda]').forEach((b) => b.addEventListener('click', async () => {
+    const z = zgody && zgody[Number(b.dataset.zgoda)];
+    if (!z) return;
+    zgody = await api.invoke('zgody.usun', { klucz: z.klucz, rodzaj: z.rodzaj }).catch(() => zgody) || [];
+    render();
+    toast('Zgoda usunięta');
+  }));
+  const uz = document.getElementById('usunZgody');
+  if (uz) uz.addEventListener('click', async () => {
+    if (!confirm('Usunąć wszystkie zapamiętane zgody? Strony zapytają o nie ponownie.')) return;
+    zgody = await api.invoke('zgody.usunWszystkie').catch(() => zgody) || [];
+    render();
+    toast('Usunięto wszystkie zgody');
+  });
   document.getElementById('chooseDir').addEventListener('click', async () => {
     const dir = await api.invoke('downloads.chooseDir');
     if (dir) load();

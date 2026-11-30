@@ -467,6 +467,23 @@ const handlers = {
     return data.settings.data;
   },
   'settings.clearData': (win, p) => clearBrowsingData(win, p),
+  /* Zapamietane zgody stron (kamera, powiadomienia, otwieranie programow...).
+     Okno prywatne nie widzi listy i niczego w niej nie zmienia. */
+  'zgody.lista': (win) => (win && win.isPrivate ? [] : data.listaUprawnien()),
+  'zgody.usun': (win, p) => {
+    if (!win || win.isPrivate || !p) return data.listaUprawnien();
+    const klucz = String(p.klucz || ''), rodzaj = String(p.rodzaj || '');
+    if (data.usunUprawnienie(klucz, rodzaj) && rodzaj === 'storage-access') {
+      for (const w of W.windows) if (!w.isPrivate) sessions.usunWyjatek(w.session, klucz);
+    }
+    return data.listaUprawnien();
+  },
+  'zgody.usunWszystkie': (win) => {
+    if (!win || win.isPrivate) return [];
+    data.usunWszystkieUprawnienia();
+    for (const w of W.windows) if (!w.isPrivate) sessions.usunWyjatek(w.session);
+    return [];
+  },
 
   /* ----------------------------------------------------------------- app */
   'app.state': (win) => win.state(),

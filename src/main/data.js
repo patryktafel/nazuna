@@ -429,6 +429,31 @@ function setPermission(hostname, kind, value) {
   p[hostname][kind] = value;
   siteStore.save();
 }
+/* Lista zapamietanych zgod i odmow do pokazania w Ustawieniach oraz ich
+   usuwanie. Po usunieciu strona przy nastepnej okazji zapyta od nowa. */
+function listaUprawnien() {
+  const wynik = [];
+  const p = siteStore.data.permissions || {};
+  for (const klucz of Object.keys(p)) {
+    for (const rodzaj of Object.keys(p[klucz] || {})) {
+      const wartosc = p[klucz][rodzaj];
+      if (wartosc === 'allow' || wartosc === 'deny') wynik.push({ klucz, rodzaj, wartosc });
+    }
+  }
+  return wynik.sort((a, b) => a.klucz.localeCompare(b.klucz) || a.rodzaj.localeCompare(b.rodzaj));
+}
+function usunUprawnienie(klucz, rodzaj) {
+  const p = siteStore.data.permissions || {};
+  if (!Object.hasOwn(p, klucz) || !Object.hasOwn(p[klucz] || {}, rodzaj)) return false;
+  delete p[klucz][rodzaj];
+  if (!Object.keys(p[klucz]).length) delete p[klucz];
+  siteStore.save();
+  return true;
+}
+function usunWszystkieUprawnienia() {
+  siteStore.data.permissions = {};
+  siteStore.save();
+}
 
 /* --------------------------------------------------------- kafelki nowej karty */
 
@@ -475,7 +500,7 @@ module.exports = {
   get siteStore() { return siteStore; },
   addHistory, updateHistoryTitle, searchHistory, clearHistory, removeHistory, naUsunieciuHistorii,
   bookmarkList, isBookmarked, miejsceZakladki, addBookmark, addFolder, addSeparator, updateBookmark, removeBookmark, removeBookmarkByUrl, moveBookmark,
-  adblockAllowed, setAdblockForSite, siteZoom, setSiteZoom, permissionFor, setPermission,
+  adblockAllowed, setAdblockForSite, siteZoom, setSiteZoom, permissionFor, setPermission, listaUprawnien, usunUprawnienie, usunWszystkieUprawnienia,
   isSleepExempt, setSleepExempt,
   httpZaakceptowany, zaakceptujHttp, wyczyscPrywatneStrony,
   dodajBlokade, blokadyDzis, zapiszLicznikBlokad,

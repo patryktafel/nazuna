@@ -128,6 +128,13 @@ function dodajWyjatek(ses, strona, osadzona) {
 function flagiObcychCiasteczek() {
   return data.settings.get('slojkiCiasteczek', true) === false ? [] : ['--nazuna-slojki-ciasteczek'];
 }
+/* Usuniecie zapamietanej zgody w Ustawieniach ma dzialac od razu, a nie
+   dopiero po ponownym uruchomieniu. Bez klucza czysci wszystkie wyjatki. */
+function usunWyjatek(ses, klucz) {
+  if (!ses) return;
+  if (klucz === undefined) wyjatkiDlaSesji(ses).clear();
+  else wyjatkiDlaSesji(ses).delete(klucz);
+}
 function maWyjatek(ses, strona, osadzona) {
   return wyjatkiDlaSesji(ses).has(kluczPary(strona, osadzona));
 }
@@ -503,4 +510,4 @@ async function loadExtensions(ses) {
   return loaded;
 }
 
-module.exports = { forPartition, prepare, loadExtensions, bladOdPodgladu, setPermissionPrompt, setWyborKontaKlucza, refreshFlags, applyWebRtcToAll, ustawDomeneKarty, zapomnijKarte, zapamietajWSesji, flagiObcychCiasteczek, prepared };
+module.exports = { forPartition, prepare, loadExtensions, bladOdPodgladu, setPermissionPrompt, setWyborKontaKlucza, refreshFlags, applyWebRtcToAll, ustawDomeneKarty, zapomnijKarte, zapamietajWSesji, usunWyjatek, flagiObcychCiasteczek, prepared };
