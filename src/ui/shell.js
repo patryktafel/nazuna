@@ -1999,6 +1999,7 @@ function protokolPrompt(payload) {
         ? `Ta strona chce otworzyć aplikację <b>${escapeHtml(nazwa)}</b>.`
         : `Ta strona chce otworzyć aplikację obsługującą adresy <b>${escapeHtml(payload.schemat || '')}:</b>`}</p>
       <p class="sub adres">${escapeHtml(payload.adres || '')}</p>
+      ${payload.strona ? `<label class="remember"><span class="switch"><input type="checkbox" id="rememberProt"><span class="track"></span><span class="thumb"></span></span> <span>Zawsze pozwalaj stronie <b>${escapeHtml(payload.strona)}</b> otwierać tę aplikację</span></label>` : ''}
       <div class="row">
         <button class="btn" data-otworz="0" disabled>Anuluj</button>
         <button class="btn primary" data-otworz="1" disabled>Otwórz</button>
@@ -2018,7 +2019,8 @@ function protokolPrompt(payload) {
   node.addEventListener('click', (e) => {
     const b = e.target.closest('[data-otworz]');
     if (!b || b.disabled || performance.now() - pokazanoAt < ZWLOKA_MS) return;
-    api.send('protokol.odpowiedz', { key: payload.key, otworz: b.dataset.otworz === '1' });
+    const pamietaj = node.querySelector('#rememberProt');
+    api.send('protokol.odpowiedz', { key: payload.key, otworz: b.dataset.otworz === '1', zapamietaj: !!(pamietaj && pamietaj.checked) });
   });
 }
 

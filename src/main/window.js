@@ -545,7 +545,7 @@ class Tab {
     wc.on('did-start-navigation', (ev) => { if (ev.isMainFrame && !/^nazuna:\/\/newtab/i.test(ev.url)) this._pasekMaFokus = 0; });
     wc.on('will-navigate', (event, target) => {
       if (/^nazuna:/i.test(target) && !/^nazuna:/i.test(wc.getURL())) { event.preventDefault(); return; }
-      if (urls.zewnetrznyProtokol(target)) { event.preventDefault(); this.owner.handleExternalProtocol(target); return; }
+      if (urls.zewnetrznyProtokol(target)) { event.preventDefault(); this.owner.handleExternalProtocol(target, wc); return; }
       const zagrozenie = security.sprawdz(target);
       if (zagrozenie) {
         event.preventDefault();
@@ -559,7 +559,7 @@ class Tab {
     // nawigacji, tylko zanim przekierowanie zdazy sie dokonac.
     wc.on('will-redirect', (event) => {
       if (!event.isMainFrame) return;
-      if (urls.zewnetrznyProtokol(event.url)) { event.preventDefault(); this.owner.handleExternalProtocol(event.url); return; }
+      if (urls.zewnetrznyProtokol(event.url)) { event.preventDefault(); this.owner.handleExternalProtocol(event.url, wc); return; }
       const zagrozenie = security.sprawdz(event.url);
       if (zagrozenie) {
         event.preventDefault();
@@ -708,7 +708,7 @@ class Tab {
          grozny adres trafia do zwyklej karty, ktora pokaze ostrzezenie,
          a okienko sie zamyka. Zwykle logowanie (https) idzie bez zmian. */
       const strazOkienka = (event, cel) => {
-        if (urls.zewnetrznyProtokol(cel)) { event.preventDefault(); this.owner.handleExternalProtocol(cel); return; }
+        if (urls.zewnetrznyProtokol(cel)) { event.preventDefault(); this.owner.handleExternalProtocol(cel, child.webContents); return; }
         if (!security.sprawdz(cel)) return;
         event.preventDefault();
         this.owner.newTab({ url: cel });
@@ -1723,7 +1723,7 @@ class AppWindow {
      nikt tego nie robil, wiec klikniecie takiego linku nie dawalo nic.
      Samo potwierdzenie to tez zabezpieczenie: bez niego dowolna strona
      mogłaby po cichu odpalac zarejestrowane w Windows aplikacje. */
-  handleExternalProtocol(target) {
+  handleExternalProtocol(target, wc) {
     // Jedno pytanie naraz. Strona ponawiajaca przekierowanie w petli
     // otwierala inaczej cala serie identycznych okienek, jedno na drugim.
     if (this._protokolPytanie || !this.win || this.win.isDestroyed()) return;
@@ -1733,6 +1733,24 @@ class AppWindow {
     if (ZAKAZANE_PROTOKOLY.has(String(schemat).toLowerCase())) return;
     // Po "Anuluj" strona nie moze od razu zasypac nas kolejnym pytaniem.
     if (Date.now() < (this._protokolCiszaDo || 0)) return;
+    /* Strona, z ktorej wyszla prosba (tylko https, glowna ramka karty albo
+       okienka logowania). Dla niej mozna zapamietac zgode "zawsze otwieraj",
+       osobno dla kazdego protokolu. Bez znanej strony (adres wpisany w pasek)
+       i w oknie prywatnym pytanie pada za kazdym razem. */
+    let strona = '';
+    try {
+      const u = wc && !wc.isDestroyed() ? new URL(wc.getURL()) : null;
+      if (u && u.protocol === 'https:') strona = u.hostname;
+    } catch (_) {}
+    const rodzaj = `protokol:${String(schemat).toLowerCase()}`;
+    const mozeZapamietac = !!strona && !this.isPrivate;
+    if (mozeZapamietac && data.permissionFor(strona, rodzaj) === 'allow') {
+      // Zapamietana zgoda nie pozwala stronie uruchamiac programu raz za razem.
+      if (Date.now() < (this._protokolAutoDo || 0)) return;
+      this._protokolAutoDo = Date.now() + 3000;
+      shell.openExternal(target).catch(() => {});
+      return;
+    }
     // Nazwa programu zarejestrowanego w systemie dla tego protokolu (gdy system ja zna).
     let aplikacja = '';
     try { aplikacja = String(app.getApplicationNameForProtocol(target) || '').trim().slice(0, 80); } catch (_) {}
@@ -1740,19 +1758,22 @@ class AppWindow {
        tak samo jak reszta Nazuny w kazdym wygladzie. Adres docelowy zostaje
        w procesie glownym: pasek odsyla tylko klucz i odpowiedz. */
     const key = `protokol|${Date.now()}`;
-    this._protokolPytanie = { key, target };
+    this._protokolPytanie = { key, target, strona: mozeZapamietac ? strona : '', rodzaj };
     this.openPopover('protokol', {
-      key, schemat: String(schemat).slice(0, 60), aplikacja,
+      key, schemat: String(schemat).slice(0, 60), aplikacja, strona: mozeZapamietac ? strona : '',
       adres: target.length > 200 ? `${target.slice(0, 200)}...` : target
     });
   }
 
-  odpowiedzProtokol(key, otworz) {
+  odpowiedzProtokol(key, otworz, zapamietaj) {
     const pytanie = this._protokolPytanie;
     if (!pytanie || pytanie.key !== key) return;
     this._protokolPytanie = null;
-    if (otworz === true) shell.openExternal(pytanie.target).catch(() => {});
-    else this._protokolCiszaDo = Date.now() + 10000;
+    if (otworz === true) {
+      // Zapamietujemy tylko zgode. Zapamietana odmowa psulaby logowanie bez slowa wyjasnienia.
+      if (zapamietaj === true && pytanie.strona && !this.isPrivate) data.setPermission(pytanie.strona, pytanie.rodzaj, 'allow');
+      shell.openExternal(pytanie.target).catch(() => {});
+    } else this._protokolCiszaDo = Date.now() + 10000;
     this.closePopover();
   }
 

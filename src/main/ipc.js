@@ -238,7 +238,7 @@ const handlers = {
   'context.action': (win, p) => W.runContextAction(win, p.id),
   'permission.answer': (win, p) => win.resolvePermission(p.key, p.answer, p.remember),
   'klucz.wybor': (win, p) => win.odpowiedzWyborKonta(p.key, p.id),
-  'protokol.odpowiedz': (win, p) => win.odpowiedzProtokol(String(p.key), p.otworz === true),
+  'protokol.odpowiedz': (win, p) => win.odpowiedzProtokol(String(p.key), p.otworz === true, p.zapamietaj === true),
 
   /* ----------------------------------------------------------- bookmarks */
   'bookmarks.toggle': (win) => win.toggleBookmark(),
