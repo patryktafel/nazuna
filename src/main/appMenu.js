@@ -1,7 +1,7 @@
 'use strict';
 const { app, Menu, webContents } = require('electron');
 
-/* Menu programu na gornym pasku macOS. Na Windows i Linuksie menu nie ma
+/* Menu programu na gornym pasku macOS. Na Windows i Linux menu nie ma
    (wlasny pasek i przycisk menu Nazuny).
 
    Skroty z tego menu dzialaja takze wtedy, gdy fokus jest w polu tekstowym
