@@ -1,6 +1,14 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.117 - 1 grudnia 2026
+------------------------
+
+Poprawka pisowni
+
+- Nazwa Linux jest pisana bez odmiany, tak jak Windows: w opisie projektu
+  i w komunikacie o nowej wersji na stronie "O Nazunie".
+
 0.1.116 - 30 listopada 2026
 ---------------------------
 
