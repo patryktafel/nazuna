@@ -11,7 +11,7 @@ Przeglądarka internetowa dla Windows i Linux (Ubuntu, Debian, Arch i pochodne),
 - **Prywatność od pierwszego uruchomienia:** wbudowany bloker reklam i śledzenia (listy Ghostery, tryb Bezpieczny i Agresywny), osobne ciasteczka dla każdej strony (jak Total Cookie Protection w Firefoksie), DNT i GPC, ochrona WebRTC, DNS przez HTTPS, zaburzanie odcisku przeglądarki (canvas, WebGL, audio), ostrzeżenia przed stronami z wirusami i wyłudzaniem haseł.
 - **Ochrona sieci lokalnej:** strona z internetu musi zapytać o zgodę, zanim połączy się z urządzeniami w sieci domowej albo z programami na komputerze.
 - **Okno prywatne,** które niczego nie zapisuje na dysku.
-- **Serwisy z DRM:** Netflix, HBO Max, Prime Video (podpis VMP castLabs, wersja dla Windows). W wersji dla Linux Widevine działa bez tego podpisu, więc część serwisów może odmówić odtwarzania.
+- **Serwisy z DRM:** Netflix, HBO Max, Prime Video (Widevine).
 - **Rozszerzenia ze sklepu Chrome,** klucze dostępu (passkeys), podgląd PDF i JSON, przenoszenie zakładek z Chrome, Edge, Brave, Vivaldi, Opery i Firefoksa.
 - **Automatyczne aktualizacje** podpisanym instalatorem (Windows). W wersji dla Linux nowe wersje przychodzą z aktualizacją systemu, z repozytorium paczek Nazuny.
 
