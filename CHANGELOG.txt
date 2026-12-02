@@ -1,6 +1,14 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.120 - 2 grudnia 2026
+------------------------
+
+Licencja czytnika PDF
+
+- Do programu dolaczony pelny tekst licencji Apache 2.0 wbudowanego czytnika
+  PDF (pdf.js), obok licencji jego czcionek i map znakow.
+
 0.1.119 - 2 grudnia 2026
 ------------------------
 
