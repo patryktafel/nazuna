@@ -1,7 +1,7 @@
 {
   "name": "nazuna",
   "productName": "Nazuna",
-  "version": "0.1.117",
+  "version": "0.1.118",
   "description": "Nazuna - przegladarka internetowa stawiajaca na prywatnosc i szybkosc",
   "main": "src/main/index.js",
   "author": "Tafel",
@@ -13,7 +13,7 @@
     "dist:publish": "node tools/build-adblock.js && node tools/pobierz-electron-wv.js && node tools/generuj-notatki-wydania.js && electron-builder --config electron-builder.config.js --win nsis --publish always",
     "dist:portable": "node tools/build-adblock.js && node tools/pobierz-electron-wv.js && node tools/generuj-notatki-wydania.js && electron-builder --config electron-builder.config.js --win portable",
     "pobierz-silnik-linux": "node tools/pobierz-electron-wv.js --linux",
-    "dist:linux": "node tools/build-adblock.js && node tools/pobierz-electron-wv.js --linux && node tools/generuj-notatki-wydania.js && electron-builder --config electron-builder.config.js --linux deb --x64 --publish never"
+    "dist:linux": "node tools/build-adblock.js && node tools/pobierz-electron-wv.js --linux && node tools/generuj-notatki-wydania.js && electron-builder --config electron-builder.config.js --linux deb pacman --x64 --publish never"
   },
   "dependencies": {
     "@ghostery/adblocker-electron": "^2.18.2",

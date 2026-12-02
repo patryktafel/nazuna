@@ -1,6 +1,20 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.118 - 2 grudnia 2026
+------------------------
+
+Paczka dla Arch Linux
+
+- Nowa paczka dla Arch Linux i pochodnych (Manjaro, EndeavourOS), dla
+  systemow 64-bitowych. Instalacja: sudo pacman -U z nazwa pobranego pliku.
+  Paczka jest budowana przy kazdym wydaniu, obok instalatora dla Windows i
+  paczki .deb.
+- Na Archu strona "O Nazunie" podaje do pobrania paczke dla Archa, a nie
+  .deb. Jak w .deb: aktualizacja nie instaluje sie sama i nie ma podpisu VMP
+  castLabs, wiec czesc serwisow z DRM moze odmowic odtwarzania.
+- Ostrzezenie przy pobieraniu obejmuje tez paczki programu pacman.
+
 0.1.117 - 1 grudnia 2026
 ------------------------
 
