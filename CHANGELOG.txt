@@ -16,8 +16,7 @@ Aktualizacje Nazuny razem z systemem Linux
   podanymi w opisie projektu i na stronie. Paczki dla pacmana sa podpisane.
 - Strona "O Nazunie" w wersji dla Linux podaje, jakim poleceniem
   zainstalowac nowa wersje.
-- Opis paczek dla Linux nie podaje juz licencji MIT. Projekt nie jest wydany
-  na wolnej licencji: wszelkie prawa zastrzezone, kod jest do wgladu.
+- Opis paczek dla Linux nie podaje juz licencji MIT.
 
 0.1.118 - 2 grudnia 2026
 ------------------------
