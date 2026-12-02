@@ -1,11 +1,11 @@
 {
   "name": "nazuna",
   "productName": "Nazuna",
-  "version": "0.1.118",
+  "version": "0.1.119",
   "description": "Nazuna - przegladarka internetowa stawiajaca na prywatnosc i szybkosc",
   "main": "src/main/index.js",
   "author": "Tafel",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "scripts": {
     "start": "node tools/start-dev.js",
     "pobierz-silnik": "node tools/pobierz-electron-wv.js",

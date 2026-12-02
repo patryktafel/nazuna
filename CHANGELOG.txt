@@ -1,6 +1,24 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.119 - 2 grudnia 2026
+------------------------
+
+Aktualizacje Nazuny razem z systemem Linux
+
+- Repozytorium paczek dla Linux. Nowe wersje Nazuny instaluja sie razem z
+  aktualizacja systemu: "sudo apt update && sudo apt upgrade" w Ubuntu,
+  Debianie i pochodnych, "sudo pacman -Syu" w Arch Linux.
+- Paczka .deb sama dodaje repozytorium i klucz, ktorym podpisane sa spisy
+  paczek. Kto ma starsza wersje, instaluje te paczke recznie jeszcze raz,
+  kolejne przychodza juz same.
+- W Arch Linux repozytorium dodaje sie jednorazowo, trzema poleceniami
+  podanymi w opisie projektu i na stronie. Paczki dla pacmana sa podpisane.
+- Strona "O Nazunie" w wersji dla Linux podaje, jakim poleceniem
+  zainstalowac nowa wersje.
+- Opis paczek dla Linux nie podaje juz licencji MIT. Projekt nie jest wydany
+  na wolnej licencji: wszelkie prawa zastrzezone, kod jest do wgladu.
+
 0.1.118 - 2 grudnia 2026
 ------------------------
 
