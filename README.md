@@ -49,6 +49,10 @@ printf '\n[nazuna]\nServer = https://github.com/patryktafel/nazuna-updates/relea
 
 Od tej chwili Nazunę aktualizuje `sudo pacman -Syu`. Spisy paczek i paczki dla pacmana są podpisane kluczem o odcisku `7125C0E813CDAD5C63E4DCADCB739AB66AD2FA65` (część publiczna: `build/linux/nazuna-paczki.asc`).
 
+## Licencja
+
+Wszelkie prawa zastrzeżone. Kod jest udostępniony do wglądu. Użyte biblioteki i silnik pozostają na własnych licencjach.
+
 ## Gdzie są dane
 
 Windows: `%LOCALAPPDATA%\Nazuna`, Linux: `~/.config/Nazuna`. Są tam zakładki, historia, ustawienia, ciasteczka i rozszerzenia. Folder można otworzyć z poziomu przeglądarki (Ustawienia > Zaawansowane).

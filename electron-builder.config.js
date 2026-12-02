@@ -43,6 +43,12 @@ function electronVersion() {
    plikow z dysku, a te bywaja przypadkowe (np. zapis dla wszystkich na dysku
    Windows widzianym z WSL), wiec do paczki ida kopie z uprawnieniami 0644:
    czytac moze kazdy, zmieniac tylko administrator. */
+/* Pole "licencja" w opisie paczek dla Linux. Projekt nie jest wydany na
+   zadnej wolnej licencji (wszelkie prawa zastrzezone), a wartosc z
+   package.json ("UNLICENSED", zapis przyjety w npm) latwo pomylic z licencja
+   Unlicense, ktora oznacza cos odwrotnego. */
+const LICENCJA_PACZKI = ['--license', 'Proprietary'];
+
 function plikRepo(nazwa) {
   const folder = path.join(require('os').tmpdir(), 'nazuna-pliki-repo');
   fs.mkdirSync(folder, { recursive: true });
@@ -196,6 +202,7 @@ module.exports = {
        (patrz tools/repo-linux.js). Plik w /etc jest plikiem konfiguracyjnym:
        zmiany wprowadzone przez uzytkownika nie sa nadpisywane. */
     fpm: [
+      ...LICENCJA_PACZKI,
       `${plikRepo('nazuna.sources')}=/etc/apt/sources.list.d/nazuna.sources`,
       `${plikRepo('nazuna-paczki.asc')}=/usr/share/keyrings/nazuna.asc`
     ]
@@ -208,6 +215,7 @@ module.exports = {
   pacman: {
     artifactName: 'nazuna-${version}-x86_64.pkg.tar.xz',
     compression: 'xz',
+    fpm: [...LICENCJA_PACZKI],
     depends: ['gtk3', 'libnotify', 'nss', 'libxss', 'libxtst', 'xdg-utils', 'at-spi2-core', 'libdrm', 'mesa', 'alsa-lib', 'libsecret', 'util-linux-libs']
   },
 
