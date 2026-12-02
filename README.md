@@ -13,7 +13,7 @@ Przeglądarka internetowa dla Windows i Linux (Ubuntu, Debian, Arch i pochodne),
 - **Okno prywatne,** które niczego nie zapisuje na dysku.
 - **Serwisy z DRM:** Netflix, HBO Max, Prime Video (podpis VMP castLabs, wersja dla Windows). W wersji dla Linux Widevine działa bez tego podpisu, więc część serwisów może odmówić odtwarzania.
 - **Rozszerzenia ze sklepu Chrome,** klucze dostępu (passkeys), podgląd PDF i JSON, przenoszenie zakładek z Chrome, Edge, Brave, Vivaldi, Opery i Firefoksa.
-- **Automatyczne aktualizacje** podpisanym instalatorem (Windows). W wersji dla Linux Nazuna informuje o nowej wersji, a paczkę .deb instaluje się samodzielnie.
+- **Automatyczne aktualizacje** podpisanym instalatorem (Windows). W wersji dla Linux nowe wersje przychodzą z aktualizacją systemu, z repozytorium paczek Nazuny.
 
 ## Instalacja w systemie Linux
 
@@ -30,6 +30,24 @@ sudo pacman -U nazuna-<wersja>-x86_64.pkg.tar.xz
 ```
 
 Nazuna pojawia się potem w menu programów. Odinstalowanie: `sudo apt remove nazuna` albo `sudo pacman -R nazuna`.
+
+### Aktualizacje w systemie Linux
+
+Paczka `.deb` dodaje do systemu repozytorium Nazuny (plik `/etc/apt/sources.list.d/nazuna.sources` i klucz `/usr/share/keyrings/nazuna.asc`). Nowe wersje instalują się potem razem z resztą systemu:
+
+```
+sudo apt update && sudo apt upgrade
+```
+
+W Arch Linux repozytorium dodaje się jednorazowo:
+
+```
+curl -fsSL https://github.com/patryktafel/nazuna-updates/releases/download/linux-repo/nazuna.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key 7125C0E813CDAD5C63E4DCADCB739AB66AD2FA65
+printf '\n[nazuna]\nServer = https://github.com/patryktafel/nazuna-updates/releases/download/linux-repo\n' | sudo tee -a /etc/pacman.conf
+```
+
+Od tej chwili Nazunę aktualizuje `sudo pacman -Syu`. Spisy paczek i paczki dla pacmana są podpisane kluczem o odcisku `7125C0E813CDAD5C63E4DCADCB739AB66AD2FA65` (część publiczna: `build/linux/nazuna-paczki.asc`).
 
 ## Gdzie są dane
 
@@ -48,7 +66,7 @@ npm start                # uruchomienie z kodu
 npx electron-builder --config electron-builder.config.js --win nsis --publish never
 ```
 
-Instalator trafia do folderu `dist`. Paczki `.deb` i pacman buduje się w systemie Linux poleceniem `npm run dist:linux` (paczka pacman wymaga programu `bsdtar`).
+Instalator trafia do folderu `dist`. Paczki `.deb` i pacman buduje się w systemie Linux poleceniem `npm run dist:linux` (paczka pacman wymaga programu `bsdtar`). Spisy repozytorium paczek tworzy `tools/repo-linux.js`.
 
 Wydania budują się automatycznie w GitHub Actions (`.github/workflows/release.yml`) po wypchnięciu znacznika wersji `vX.Y.Z`: podpis Authenticode, podpis VMP castLabs i publikacja w repozytorium `nazuna-updates`. Historia zmian: [CHANGELOG.txt](CHANGELOG.txt).
 

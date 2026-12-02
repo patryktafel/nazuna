@@ -1,0 +1,5 @@
+Types: deb
+URIs: https://github.com/patryktafel/nazuna-updates/releases/download/linux-repo/
+Suites: ./
+Architectures: amd64
+Signed-By: /usr/share/keyrings/nazuna.asc

@@ -39,6 +39,19 @@ function electronVersion() {
   }
 }
 
+/* Pliki repozytorium paczek dokladane do .deb. Paczka przejmuje uprawnienia
+   plikow z dysku, a te bywaja przypadkowe (np. zapis dla wszystkich na dysku
+   Windows widzianym z WSL), wiec do paczki ida kopie z uprawnieniami 0644:
+   czytac moze kazdy, zmieniac tylko administrator. */
+function plikRepo(nazwa) {
+  const folder = path.join(require('os').tmpdir(), 'nazuna-pliki-repo');
+  fs.mkdirSync(folder, { recursive: true });
+  const cel = path.join(folder, nazwa);
+  fs.copyFileSync(path.join(__dirname, 'build', 'linux', nazwa), cel);
+  fs.chmodSync(cel, 0o644);
+  return cel;
+}
+
 module.exports = {
   appId: 'com.tafel.nazuna',
   /* Wydania (instalator + latest.yml) laduja na publicznym repo
@@ -176,7 +189,16 @@ module.exports = {
       // Od Ubuntu 24.04 paczka nazywa sie libasound2t64, wczesniej i w Debianie libasound2.
       'libasound2 | libasound2t64',
       // Szyfrowanie ciasteczek kluczem z systemowego pęku kluczy.
-      'libsecret-1-0', 'libuuid1']
+      'libsecret-1-0', 'libuuid1'],
+    /* Repozytorium paczek: po instalacji .deb system sam znajduje nowe wersje
+       ("sudo apt update && sudo apt upgrade"). Paczka dodaje adres
+       repozytorium i klucz publiczny, ktorym podpisany jest spis paczek
+       (patrz tools/repo-linux.js). Plik w /etc jest plikiem konfiguracyjnym:
+       zmiany wprowadzone przez uzytkownika nie sa nadpisywane. */
+    fpm: [
+      `${plikRepo('nazuna.sources')}=/etc/apt/sources.list.d/nazuna.sources`,
+      `${plikRepo('nazuna-paczki.asc')}=/usr/share/keyrings/nazuna.asc`
+    ]
   },
   /* Arch Linux i pochodne (Manjaro, EndeavourOS). Paczka dla programu pacman,
      instalowana poleceniem "sudo pacman -U plik". Zaleznosci podane jawnie:

@@ -102,9 +102,10 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
 
-      # Paczka dla Archa powstaje programem bsdtar, ktorego obraz Ubuntu nie ma.
-      - name: Zainstaluj bsdtar
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq libarchive-tools
+      # bsdtar buduje paczke dla Archa, pozostale programy tworza i podpisuja
+      # spisy repozytorium paczek (tools/repo-linux.js).
+      - name: Zainstaluj narzedzia paczek
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libarchive-tools dpkg-dev apt-utils gnupg
 
       - name: Zbuduj paczki .deb i pacman
         run: npm run dist:linux
@@ -121,3 +122,42 @@ jobs:
           ls dist/*.pkg.tar.xz >/dev/null 2>&1 || { echo "Brak paczki pacman w dist"; exit 1; }
           PLIKI=$(ls dist/*.deb dist/*.pkg.tar.xz)
           gh release upload "$GITHUB_REF_NAME" -R patryktafel/nazuna-updates --clobber $PLIKI
+
+      # Repozytorium paczek: spisy, dzieki ktorym "sudo apt upgrade" i
+      # "sudo pacman -Syu" same znajduja nowa wersje. Klucz prywatny trafia
+      # tylko do tymczasowego peku kluczy, usuwanego zaraz po podpisaniu.
+      - name: Zbuduj repozytorium paczek
+        env:
+          NAZUNA_GPG_KEY: ${{ secrets.NAZUNA_GPG_KEY }}
+        run: |
+          set -e
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 -p "$GNUPGHOME"
+          echo "$NAZUNA_GPG_KEY" | gpg --batch --import
+          node tools/repo-linux.js dist dist-repo
+          gpgconf --kill gpg-agent || true
+          rm -rf "$GNUPGHOME"
+
+      # Repozytorium ma staly adres: wydanie "linux-repo" (oznaczone jako
+      # wstepne, zeby nie bylo brane za najnowsza wersje programu). Kolejnosc
+      # wgrywania: paczki, spisy, na koncu podpisany InRelease, ktory dopiero
+      # oglasza nowa wersje. Paczki poprzednich wersji sa potem usuwane.
+      - name: Odswiez repozytorium paczek
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -e
+          R=patryktafel/nazuna-updates
+          W="${GITHUB_REF_NAME#v}"
+          if ! gh release view linux-repo -R "$R" >/dev/null 2>&1; then
+            gh release create linux-repo -R "$R" --prerelease --title "Repozytorium paczek dla Linux" --notes "Pliki repozytorium paczek dla Linux (apt i pacman), odswiezane przy kazdym wydaniu. Program do pobrania jest w wydaniach z numerem wersji."
+          fi
+          gh release upload linux-repo -R "$R" --clobber dist-repo/*.deb dist-repo/*.pkg.tar.xz dist-repo/*.pkg.tar.xz.sig
+          gh release upload linux-repo -R "$R" --clobber dist-repo/nazuna.asc dist-repo/Packages dist-repo/Packages.gz dist-repo/Release dist-repo/Release.gpg dist-repo/nazuna.db dist-repo/nazuna.db.sig
+          gh release upload linux-repo -R "$R" --clobber dist-repo/InRelease
+          for n in $(gh release view linux-repo -R "$R" --json assets --jq '.assets[].name' | grep -E '^nazuna[_-][0-9]' || true); do
+            case "$n" in
+              "nazuna_${W}_amd64.deb"|"nazuna-${W}-x86_64.pkg.tar.xz"|"nazuna-${W}-x86_64.pkg.tar.xz.sig") ;;
+              *) gh release delete-asset linux-repo "$n" -R "$R" -y ;;
+            esac
+          done
