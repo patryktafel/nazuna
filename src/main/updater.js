@@ -146,6 +146,14 @@ function nowsza(a, b) {
   for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
   return false;
 }
+/* Rodzaj paczki, z ktorej zainstalowano Nazune: system z programem pacman i
+   bez dpkg to Arch i pochodne, reszta dostaje .deb. */
+function paczkaLinux() {
+  const fs = require('fs');
+  const jest = (p) => { try { return fs.existsSync(p); } catch (_) { return false; } };
+  if (jest('/usr/bin/pacman') && !jest('/usr/bin/dpkg')) return { rodzaj: 'pacman', wzor: /-x86_64\.pkg\.tar\.(xz|zst)$/i };
+  return { rodzaj: 'deb', wzor: /_amd64\.deb$/i };
+}
 async function sprawdzLinux() {
   ustaw({ status: 'sprawdzanie', komunikat: null });
   try {
@@ -154,11 +162,12 @@ async function sprawdzLinux() {
     if (!odp.ok) throw new Error(`Response code ${odp.status}`);
     const wydanie = await odp.json();
     const wersja = String(wydanie.tag_name || '').replace(/^v/, '');
-    const paczka = (wydanie.assets || []).find((p) => /_amd64\.deb$/i.test(p.name || ''));
+    const system = paczkaLinux();
+    const paczka = (wydanie.assets || []).find((p) => system.wzor.test(p.name || ''));
     const adres = paczka ? String(paczka.browser_download_url || '') : '';
-    log('info', 'sprawdzLinux: najnowsze wydanie', wersja, 'paczka .deb:', !!paczka);
+    log('info', 'sprawdzLinux: najnowsze wydanie', wersja, 'paczka', system.rodzaj, !!paczka);
     if (wersja && paczka && nowsza(wersja, app.getVersion()) && adres.startsWith('https://github.com/patryktafel/nazuna-updates/')) {
-      ustaw({ status: 'recznie', wersja, adres });
+      ustaw({ status: 'recznie', wersja, adres, paczka: system.rodzaj });
     } else {
       ustaw({ status: 'aktualna' });
     }

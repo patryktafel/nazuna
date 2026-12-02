@@ -75,7 +75,8 @@ jobs:
           EVS_ACCOUNT_NAME: ${{ secrets.EVS_ACCOUNT_NAME }}
           EVS_PASSWD: ${{ secrets.EVS_PASSWD }}
 
-  # Paczka .deb dla Linuksa (Ubuntu, Debian i pochodne, x64). Startuje po
+  # Paczki dla Linux: .deb (Ubuntu, Debian i pochodne) oraz pacman (Arch i
+  # pochodne), obie x64. Startuje po
   # zadaniu build, bo dolacza plik do wydania, ktore tamto zadanie tworzy.
   # Blad tutaj nie cofa wydania na Windows. Bez podpisu VMP castLabs i bez
   # certyfikatu: na Linuksie nie ma odpowiednika podpisu instalatora.
@@ -101,7 +102,11 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
 
-      - name: Zbuduj paczke .deb
+      # Paczka dla Archa powstaje programem bsdtar, ktorego obraz Ubuntu nie ma.
+      - name: Zainstaluj bsdtar
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libarchive-tools
+
+      - name: Zbuduj paczki .deb i pacman
         run: npm run dist:linux
         env:
           ELECTRON_OVERRIDE_DIST_PATH: ${{ github.workspace }}/electron-wv-linux
@@ -112,6 +117,7 @@ jobs:
         run: |
           set -e
           ls -la dist
-          PLIKI=$(ls dist/*.deb 2>/dev/null || true)
-          [ -n "$PLIKI" ] || { echo "Brak paczki .deb w dist"; exit 1; }
+          ls dist/*.deb >/dev/null 2>&1 || { echo "Brak paczki .deb w dist"; exit 1; }
+          ls dist/*.pkg.tar.xz >/dev/null 2>&1 || { echo "Brak paczki pacman w dist"; exit 1; }
+          PLIKI=$(ls dist/*.deb dist/*.pkg.tar.xz)
           gh release upload "$GITHUB_REF_NAME" -R patryktafel/nazuna-updates --clobber $PLIKI

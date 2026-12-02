@@ -1,6 +1,6 @@
 # Nazuna
 
-Przeglądarka internetowa dla Windows i Linux (Ubuntu, Debian i pochodne), zbudowana na silniku Chromium (Electron od castLabs, z obsługą Widevine). Stawia na prywatność, spokojny wygląd i brak zbędnych dodatków: bez kont, bez synchronizacji, bez wbudowanego AI.
+Przeglądarka internetowa dla Windows i Linux (Ubuntu, Debian, Arch i pochodne), zbudowana na silniku Chromium (Electron od castLabs, z obsługą Widevine). Stawia na prywatność, spokojny wygląd i brak zbędnych dodatków: bez kont, bez synchronizacji, bez wbudowanego AI.
 
 **Strona z prezentacją i pobieraniem:** https://patryktafel.github.io/nazuna-updates/
 **Wydania (instalatory):** https://github.com/patryktafel/nazuna-updates/releases
@@ -23,7 +23,13 @@ Paczka `.deb` dla systemów 64-bitowych (Ubuntu, Debian, Linux Mint i pochodne) 
 sudo apt install ./nazuna_<wersja>_amd64.deb
 ```
 
-Nazuna pojawia się potem w menu programów. Odinstalowanie: `sudo apt remove nazuna`.
+Dla Arch Linux i pochodnych (Manjaro, EndeavourOS) jest osobna paczka dla programu pacman:
+
+```
+sudo pacman -U nazuna-<wersja>-x86_64.pkg.tar.xz
+```
+
+Nazuna pojawia się potem w menu programów. Odinstalowanie: `sudo apt remove nazuna` albo `sudo pacman -R nazuna`.
 
 ## Gdzie są dane
 
@@ -42,7 +48,7 @@ npm start                # uruchomienie z kodu
 npx electron-builder --config electron-builder.config.js --win nsis --publish never
 ```
 
-Instalator trafia do folderu `dist`. Paczkę `.deb` buduje się w systemie Linux poleceniem `npm run dist:linux`.
+Instalator trafia do folderu `dist`. Paczki `.deb` i pacman buduje się w systemie Linux poleceniem `npm run dist:linux` (paczka pacman wymaga programu `bsdtar`).
 
 Wydania budują się automatycznie w GitHub Actions (`.github/workflows/release.yml`) po wypchnięciu znacznika wersji `vX.Y.Z`: podpis Authenticode, podpis VMP castLabs i publikacja w repozytorium `nazuna-updates`. Historia zmian: [CHANGELOG.txt](CHANGELOG.txt).
 

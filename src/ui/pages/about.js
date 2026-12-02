@@ -5,6 +5,7 @@ function opisAktualizacji(stan) {
     case 'niedostepna':
       return { tekst: 'Automatyczne aktualizacje działają tylko w zainstalowanej wersji dla Windows (nie w wersji przenośnej ani w tej kopii).', tag: ['brak', 'low'], przycisk: null };
     case 'recznie':
+      if (stan.paczka === 'pacman') return { tekst: `Dostępna nowa wersja ${esc(stan.wersja || '')}. W wersji dla Linux aktualizację instaluje się samodzielnie: pobierz paczkę i zainstaluj ją poleceniem sudo pacman -U z nazwą pobranego pliku.`, tag: ['dostępna', 'warn'], przycisk: { id: 'updPaczka', label: 'Pobierz paczkę dla Arch', adres: stan.adres } };
       return { tekst: `Dostępna nowa wersja ${esc(stan.wersja || '')}. W wersji dla Linux aktualizację instaluje się samodzielnie: pobierz paczkę .deb i otwórz ją.`, tag: ['dostępna', 'warn'], przycisk: { id: 'updPaczka', label: 'Pobierz paczkę .deb', adres: stan.adres } };
     case 'sprawdzanie':
       return { tekst: 'Sprawdzanie dostępności nowej wersji...', tag: ['sprawdzanie', 'warn'], przycisk: null };

@@ -155,7 +155,9 @@ module.exports = {
      doinstalowania biblioteki libfuse2 i bez niej nie dzieje sie nic, co jest
      najgorszym mozliwym bledem dla kogos, kto tylko chce potestowac. */
   linux: {
-    target: [{ target: 'deb', arch: ['x64'] }],
+    target: [{ target: 'deb', arch: ['x64'] }, { target: 'pacman', arch: ['x64'] }],
+    // Opiekun paczki jest wymagany przez oba formaty (deb i pacman).
+    maintainer: 'Nazuna <nazuna@localhost>',
     icon: 'build/icon.png',
     category: 'Network;WebBrowser',
     synopsis: 'Przeglądarka na silniku Chromium, stawiająca na prywatność',
@@ -175,6 +177,16 @@ module.exports = {
       'libasound2 | libasound2t64',
       // Szyfrowanie ciasteczek kluczem z systemowego pęku kluczy.
       'libsecret-1-0', 'libuuid1']
+  },
+  /* Arch Linux i pochodne (Manjaro, EndeavourOS). Paczka dla programu pacman,
+     instalowana poleceniem "sudo pacman -U plik". Zaleznosci podane jawnie:
+     domyslna lista electron-buildera zawiera paczki, ktorych w repozytoriach
+     Archa juz nie ma, przez co instalacja konczylaby sie bledem. Nazwy to
+     odpowiedniki bibliotek z listy dla .deb powyzej. */
+  pacman: {
+    artifactName: 'nazuna-${version}-x86_64.pkg.tar.xz',
+    compression: 'xz',
+    depends: ['gtk3', 'libnotify', 'nss', 'libxss', 'libxtst', 'xdg-utils', 'at-spi2-core', 'libdrm', 'mesa', 'alsa-lib', 'libsecret', 'util-linux-libs']
   },
 
   portable: {

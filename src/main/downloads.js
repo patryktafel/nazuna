@@ -64,6 +64,8 @@ const RISKY_MAC = new Set(['.dmg', '.pkg', '.mpkg', '.app', '.command', '.workfl
 // Linux: paczki instalacyjne, programy do uruchomienia wprost i wpisy menu.
 const RISKY_LINUX = new Set(['.deb', '.rpm', '.appimage', '.run', '.bin', '.desktop', '.flatpakref', '.snap']);
 function isRisky(filename) {
+  // Paczki programu pacman maja podwojne rozszerzenie, ktorego extname nie widzi.
+  if (process.platform === 'linux' && /\.pkg\.tar(\.[a-z0-9]+)?$/i.test(filename)) return true;
   const ext = path.extname(filename).toLowerCase();
   return RISKY.has(ext) || (process.platform === 'darwin' && RISKY_MAC.has(ext)) || (process.platform === 'linux' && RISKY_LINUX.has(ext));
 }
