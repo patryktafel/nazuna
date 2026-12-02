@@ -1,6 +1,16 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.121 - 2 grudnia 2026
+------------------------
+
+Serwisy z DRM w wersji dla Linux
+
+- Linux: serwisy z DRM dzialaja, odtwarzanie sprawdzone na Prime Video.
+  Podpisu VMP w tej wersji nie ma, bo modul Widevine dla Linux go nie
+  obsluguje.
+- Budowanie wydan: nowsze wersje akcji GitHuba i Node 22.
+
 0.1.120 - 2 grudnia 2026
 ------------------------
 
