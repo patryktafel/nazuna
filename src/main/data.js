@@ -108,7 +108,7 @@ function init() {
     settings.set('passkeys', true);
     settings.set('migracjaPasskeys', 1);
   }
-  siteStore = new Store(path.join(dir, 'sites.json'), { adblockOff: [], zoom: {}, permissions: {}, skroty: [], skrotyUkryte: [], httpZaakceptowane: [], sleepExempt: [] });
+  siteStore = new Store(path.join(dir, 'sites.json'), { adblockOff: [], zoom: {}, permissions: {}, certyfikaty: {}, skroty: [], skrotyUkryte: [], httpZaakceptowane: [], sleepExempt: [] });
 }
 
 /* ------------------------------------------------------------------ history */
@@ -429,6 +429,19 @@ function setPermission(hostname, kind, value) {
   p[hostname][kind] = value;
   siteStore.save();
 }
+/* Zapamietane wyjatki od bledu certyfikatu (patrz certyfikaty.js):
+   adres (host:port) -> odcisk certyfikatu, ktory uzytkownik zaakceptowal. */
+function certyfikatZapamietany(klucz) {
+  const c = siteStore.data.certyfikaty || {};
+  return Object.hasOwn(c, klucz) ? c[klucz] : undefined;
+}
+function zapamietajCertyfikat(klucz, odcisk) {
+  if (!klucz || !odcisk) return;
+  siteStore.data.certyfikaty = siteStore.data.certyfikaty || {};
+  siteStore.data.certyfikaty[klucz] = String(odcisk);
+  siteStore.save();
+}
+
 /* Lista zapamietanych zgod i odmow do pokazania w Ustawieniach oraz ich
    usuwanie. Po usunieciu strona przy nastepnej okazji zapyta od nowa. */
 function listaUprawnien() {
@@ -440,9 +453,18 @@ function listaUprawnien() {
       if (wartosc === 'allow' || wartosc === 'deny') wynik.push({ klucz, rodzaj, wartosc });
     }
   }
+  // Zapamietane wyjatki od bledu certyfikatu sa na tej samej liscie.
+  for (const klucz of Object.keys(siteStore.data.certyfikaty || {})) wynik.push({ klucz, rodzaj: 'certyfikat', wartosc: 'allow' });
   return wynik.sort((a, b) => a.klucz.localeCompare(b.klucz) || a.rodzaj.localeCompare(b.rodzaj));
 }
 function usunUprawnienie(klucz, rodzaj) {
+  if (rodzaj === 'certyfikat') {
+    const c = siteStore.data.certyfikaty || {};
+    if (!Object.hasOwn(c, klucz)) return false;
+    delete c[klucz];
+    siteStore.save();
+    return true;
+  }
   const p = siteStore.data.permissions || {};
   if (!Object.hasOwn(p, klucz) || !Object.hasOwn(p[klucz] || {}, rodzaj)) return false;
   delete p[klucz][rodzaj];
@@ -451,6 +473,7 @@ function usunUprawnienie(klucz, rodzaj) {
   return true;
 }
 function usunWszystkieUprawnienia() {
+  siteStore.data.certyfikaty = {};
   siteStore.data.permissions = {};
   siteStore.save();
 }
@@ -500,7 +523,7 @@ module.exports = {
   get siteStore() { return siteStore; },
   addHistory, updateHistoryTitle, searchHistory, clearHistory, removeHistory, naUsunieciuHistorii,
   bookmarkList, isBookmarked, miejsceZakladki, addBookmark, addFolder, addSeparator, updateBookmark, removeBookmark, removeBookmarkByUrl, moveBookmark,
-  adblockAllowed, setAdblockForSite, siteZoom, setSiteZoom, permissionFor, setPermission, listaUprawnien, usunUprawnienie, usunWszystkieUprawnienia,
+  adblockAllowed, setAdblockForSite, siteZoom, setSiteZoom, permissionFor, setPermission, listaUprawnien, usunUprawnienie, usunWszystkieUprawnienia, certyfikatZapamietany, zapamietajCertyfikat,
   isSleepExempt, setSleepExempt,
   httpZaakceptowany, zaakceptujHttp, wyczyscPrywatneStrony,
   dodajBlokade, blokadyDzis, zapiszLicznikBlokad,

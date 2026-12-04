@@ -10,6 +10,17 @@
 <link rel="stylesheet" href="nazuna://ui/satoyama.css">
 <link rel="stylesheet" href="nazuna://ui/pages.css">
 <style>
+/* Blad certyfikatu: osobna karta z wejsciem mimo bledu ("tylko tym razem"
+   albo "zapamietaj"). Korzysta z ogolnej klasy .card, wiec wyglada wlasciwie
+   w kazdym wygladzie Nazuny. Odsunieta od glownych przyciskow, zeby nie byla
+   pierwsza rzecza pod reka. */
+.err .err-wyjatek { margin: 34px 0 0; padding: 18px 20px 16px; text-align: left; }
+.err .err-wyjatek-tytul { display: flex; align-items: center; gap: 9px; font-weight: 620; font-size: 14px; color: var(--text); margin-bottom: 6px; }
+.err .err-wyjatek .err-wyjatek-ikona { width: 16px; height: 16px; margin: 0; padding: 0; flex: none; color: var(--text-dim); background: none; box-shadow: none; border-radius: 0; }
+.err .err-wyjatek p { font-size: 13px; margin: 0; }
+.err .err-wyjatek-akcje { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 12px; }
+.err .err-wyjatek p.err-wyjatek-stopka { font-size: 12px; line-height: 1.6; color: var(--text-faint); }
+
 /* Ikona w przycisku "Sprobuj ponownie" jest tylko w mgle - w wygladzie
    Klasycznym przycisk wyglada dokladnie tak jak wczesniej. */
 .err .err-btn-ikona { display: none; }
@@ -42,6 +53,9 @@
   display: block; width: 16px; height: 16px; padding: 0; margin: 0;
   border-radius: 0; background: none; box-shadow: none; color: inherit; stroke-width: 2;
 }
+
+:root[data-motyw="mgla"] .err .err-wyjatek { padding: 20px 22px 18px; }
+:root[data-motyw="mgla"] .err .err-wyjatek-akcje .btn { height: 38px; padding: 0 20px; font-size: 13.5px; }
 
 @media (prefers-reduced-motion: reduce) {
   :root[data-motyw="mgla"] .err::before { animation: none; }

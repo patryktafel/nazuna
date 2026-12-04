@@ -198,11 +198,13 @@ const handlers = {
      tego, co proces glowny zapamietal dla karty, nigdy z parametru strony, a
      o tym, czy wyjatek jest mozliwy, decyduje certyfikaty.js (tylko
      certyfikat, ktory wlasnie zostal odrzucony dla tego adresu). */
-  'cert.zaufaj': (win, _p, sender) => {
+  'cert.zaufaj': (win, p, sender) => {
     const tab = sender && win.tabs.find((t) => t.wc === sender);
     if (!tab || !tab.wc || !tab.errorUrl) return;
     const cel = tab.errorUrl;
-    if (!certyfikaty.zaufaj(cel)) return;
+    // "Zapamietaj" zapisuje wyjatek na stale; okno prywatne niczego nie zapisuje.
+    const naStale = !!(p && p.zapamietaj === true) && !win.isPrivate;
+    if (!certyfikaty.zaufaj(cel, naStale)) return;
     tab.errorUrl = null;
     tab.wc.loadURL(cel).catch(() => {});
   },
@@ -486,14 +488,17 @@ const handlers = {
   'zgody.usun': (win, p) => {
     if (!win || win.isPrivate || !p) return data.listaUprawnien();
     const klucz = String(p.klucz || ''), rodzaj = String(p.rodzaj || '');
-    if (data.usunUprawnienie(klucz, rodzaj) && rodzaj === 'storage-access') {
+    const usunieto = data.usunUprawnienie(klucz, rodzaj);
+    if (usunieto && rodzaj === 'storage-access') {
       for (const w of W.windows) if (!w.isPrivate) sessions.usunWyjatek(w.session, klucz);
     }
+    if (usunieto && rodzaj === 'certyfikat') certyfikaty.zapomnij(klucz);
     return data.listaUprawnien();
   },
   'zgody.usunWszystkie': (win) => {
     if (!win || win.isPrivate) return [];
     data.usunWszystkieUprawnienia();
+    certyfikaty.zapomnij();
     for (const w of W.windows) if (!w.isPrivate) sessions.usunWyjatek(w.session);
     return [];
   },

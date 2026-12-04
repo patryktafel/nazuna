@@ -101,7 +101,8 @@ const NAZWY_ZGOD = {
   hid: 'Urządzenia HID', serial: 'Port szeregowy', usb: 'Urządzenia USB',
   'idle-detection': 'Wykrywanie bezczynności', 'storage-access': 'Ciasteczka elementu osadzonego',
   'window-management': 'Układ monitorów', 'window-placement': 'Układ monitorów',
-  fileSystem: 'Dostęp do pliku lub folderu', 'file-system': 'Dostęp do pliku lub folderu'
+  fileSystem: 'Dostęp do pliku lub folderu', 'file-system': 'Dostęp do pliku lub folderu',
+  certyfikat: 'Otwieranie mimo błędu certyfikatu'
 };
 function opisZgody(z) {
   let nazwa = NAZWY_ZGOD[z.rodzaj] || `Uprawnienie: ${z.rodzaj}`;
@@ -142,7 +143,7 @@ function kartaZgod() {
   return `<div class="card" id="kartaZgod">
       ${naglowek('lock', 'Zapamiętane zgody stron')}
       ${wiersze}
-      <div class="hint">Wybory zapamiętane przy pytaniach stron: kamera, powiadomienia, lokalizacja, sieć lokalna, otwieranie programów. Po usunięciu strona zapyta ponownie.</div>
+      <div class="hint">Wybory zapamiętane przy pytaniach stron: kamera, powiadomienia, lokalizacja, sieć lokalna, otwieranie programów, wejście mimo błędu certyfikatu. Po usunięciu strona zapyta ponownie.</div>
     </div>`;
 }
 

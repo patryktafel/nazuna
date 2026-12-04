@@ -1,6 +1,6 @@
 'use strict';
-/* Wyjatki od bledow certyfikatu: przycisk "Otworz mimo to" na stronie bledu,
-   tak jak w Chrome i Firefoksie.
+/* Wyjatki od bledow certyfikatu: wejscie na strone mimo bledu, tak jak w
+   Chrome i Firefoksie.
 
    Router, drukarka czy dysk sieciowy prawie zawsze ma certyfikat wystawiony
    przez samego siebie, bo dla adresu w sieci domowej nikt nie wystawi
@@ -13,13 +13,18 @@
    - wyjatek powstaje tylko po swiadomym kliknieciu na stronie bledu;
    - wyjatek dotyczy pary adres (host i port) + odcisk konkretnego
      certyfikatu, wiec podmieniony certyfikat znow zatrzyma polaczenie;
-   - wyjatki sa tylko w pamieci, do zamkniecia Nazuny. Nic nie trafia na dysk. */
+   - "tym razem": wyjatek jest tylko w pamieci, do zamkniecia Nazuny;
+   - "zapamietaj": wyjatek trafia do zapisanych zgod stron (sites.json) i
+     mozna go usunac w Ustawieniach. Okno prywatne niczego nie zapisuje. */
+const data = require('./data');
 const { lokalnyHost } = require('./siecLokalna');
 
 // adres (host:port) -> odcisk certyfikatu, ktory Chromium ostatnio odrzucil
 const odrzucone = new Map();
-// adres (host:port) -> odcisk certyfikatu zaakceptowanego przez uzytkownika
+// adres (host:port) -> odcisk certyfikatu zaakceptowanego na czas tego uruchomienia
 const zaufane = new Map();
+// adresy, dla ktorych wyjatek zostal w tym uruchomieniu faktycznie uzyty
+const uzyte = new Set();
 const LIMIT = 200;
 
 function adres(url) {
@@ -35,7 +40,8 @@ function init(app) {
     const a = adres(url);
     const odcisk = certyfikat && certyfikat.fingerprint;
     if (!a || !odcisk) return;
-    if (zaufane.get(a.klucz) === odcisk) {
+    if (zaufane.get(a.klucz) === odcisk || data.certyfikatZapamietany(a.klucz) === odcisk) {
+      uzyte.add(a.klucz);
       event.preventDefault();
       callback(true);
       return;
@@ -57,18 +63,28 @@ function lokalny(url) {
   return !!(a && lokalnyHost(a.host));
 }
 
-/** Zapamietuje zgode uzytkownika. Zwraca false, gdy adres sie nie kwalifikuje. */
-function zaufaj(url) {
+/** Zapamietuje zgode uzytkownika: na to uruchomienie albo na stale.
+    Zwraca false, gdy adres sie nie kwalifikuje. */
+function zaufaj(url, naStale) {
   if (!mozna(url)) return false;
   const a = adres(url);
-  zaufane.set(a.klucz, odrzucone.get(a.klucz));
+  const odcisk = odrzucone.get(a.klucz);
+  zaufane.set(a.klucz, odcisk);
+  if (naStale) data.zapamietajCertyfikat(a.klucz, odcisk);
   return true;
 }
 
-/** Czy strona pod tym adresem jest otwarta dzieki wyjatkowi (klodka ma byc otwarta). */
-function wyjatek(url) {
-  const a = adres(url);
-  return !!(a && zaufane.has(a.klucz));
+/** Usuniecie zapisanego wyjatku w Ustawieniach ma dzialac od razu, takze
+    dla strony otwartej w tym uruchomieniu. Bez klucza czysci wszystkie. */
+function zapomnij(klucz) {
+  if (klucz === undefined) { zaufane.clear(); return; }
+  zaufane.delete(String(klucz).toLowerCase());
 }
 
-module.exports = { init, mozna, lokalny, zaufaj, wyjatek };
+/** Czy strona pod tym adresem zostala otwarta dzieki wyjatkowi (klodka ma byc otwarta). */
+function wyjatek(url) {
+  const a = adres(url);
+  return !!(a && uzyte.has(a.klucz));
+}
+
+module.exports = { init, mozna, lokalny, zaufaj, zapomnij, wyjatek };

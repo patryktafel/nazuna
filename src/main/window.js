@@ -623,7 +623,11 @@ class Tab {
       const params = new URLSearchParams({ url: validatedURL, code: String(code), description: description || '' });
       // Blad certyfikatu: strona bledu dostaje przycisk "Otworz mimo to"
       // (patrz certyfikaty.js), z innym opisem dla sieci lokalnej i internetu.
-      if (code <= -200 && code >= -219 && certyfikaty.mozna(validatedURL)) params.set('wyjatek', certyfikaty.lokalny(validatedURL) ? 'lokalny' : 'publiczny');
+      if (code <= -200 && code >= -219 && certyfikaty.mozna(validatedURL)) {
+        params.set('wyjatek', certyfikaty.lokalny(validatedURL) ? 'lokalny' : 'publiczny');
+        // W oknie prywatnym nie ma zapamietywania na stale.
+        if (this.owner.isPrivate) params.set('prywatne', '1');
+      }
       wc.loadURL(`nazuna://error/?${params.toString()}`).catch(() => {});
       sync();
     });
