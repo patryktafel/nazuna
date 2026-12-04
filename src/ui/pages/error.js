@@ -10,12 +10,30 @@ const REASONS = {
   '-109': ['Serwer nie odpowiada', 'Adres jest poprawny, ale nikt pod nim nie odbiera.'],
   '-118': ['Połączenie trwało zbyt długo', 'Serwer nie odpowiedział na czas.'],
   '-137': ['Nie udało się ustalić adresu serwera', 'Problem z DNS albo z siecią.'],
-  '-201': ['Certyfikat strony jest nieważny', 'Połączenie może być niebezpieczne.'],
-  '-202': ['Certyfikat nie pasuje do adresu', 'Połączenie może być niebezpieczne.'],
+  '-200': ['Certyfikat nie pasuje do adresu', 'Połączenie może być niebezpieczne.'],
+  '-201': ['Certyfikat strony stracił ważność', 'Połączenie może być niebezpieczne. Sprawdź też, czy zegar komputera pokazuje dobrą datę.'],
+  '-202': ['Nie można potwierdzić, kto wystawił certyfikat', 'Połączenie może być niebezpieczne.'],
   '-501': ['Połączenie nie jest bezpieczne', 'Strona nie udostępnia poprawnego szyfrowania.']
 };
 
-const [title, hint] = REASONS[code] || ['Nie udało się otworzyć strony', 'Spróbuj odświeżyć za chwilę.'];
+let [title, hint] = REASONS[code] || ['Nie udało się otworzyć strony', 'Spróbuj odświeżyć za chwilę.'];
+/* Blad certyfikatu: proces glowny dopisuje wyjatek=lokalny albo
+   wyjatek=publiczny i tylko wtedy jest przycisk wejscia mimo bledu. O samym
+   wyjatku i tak decyduje proces glowny. Urzadzenie w sieci lokalnej (router,
+   drukarka, dysk sieciowy) dostaje spokojniejszy opis, strona z internetu
+   wyrazne ostrzezenie. */
+const wyjatek = params.get('wyjatek');
+const mimoToOpis = wyjatek === 'lokalny'
+  ? 'Wyjątek działa do zamknięcia Nazuny i tylko dla tego certyfikatu. Nie wpisuj haseł, jeśli nie jesteś w swojej sieci.'
+  : wyjatek === 'publiczny'
+    ? 'Otwierasz tę stronę na własną odpowiedzialność. Nie wpisuj na niej haseł ani danych karty. Wyjątek działa do zamknięcia Nazuny i tylko dla tego certyfikatu.'
+    : '';
+if (wyjatek === 'lokalny') {
+  title = 'To urządzenie ma własny certyfikat';
+  hint = 'Adres należy do Twojej sieci lokalnej. Routery, drukarki i dyski sieciowe zwykle wystawiają certyfikat same sobie, więc przeglądarka nie może go potwierdzić. Jeśli to Twoje urządzenie, możesz otworzyć jego stronę.';
+} else if (wyjatek === 'publiczny') {
+  hint = 'Przeglądarka nie może potwierdzić, że to prawdziwa strona. Ktoś może się pod nią podszywać albo podsłuchiwać połączenie, zwłaszcza w obcej sieci Wi-Fi.';
+}
 
 document.getElementById('err').innerHTML = `
   ${iconSvg('alert')}
@@ -26,7 +44,11 @@ document.getElementById('err').innerHTML = `
   <div class="actions">
     <button class="btn primary" id="retry">${iconSvg('reload', 'err-btn-ikona')}Spróbuj ponownie</button>
     <button class="btn" id="home">Nowa karta</button>
-  </div>`;
+    ${mimoToOpis ? '<button class="btn" id="mimoTo">Otwórz mimo to</button>' : ''}
+  </div>
+  ${mimoToOpis ? `<p style="color:var(--text-faint);font-size:12px;margin-top:16px">${esc(mimoToOpis)}</p>` : ''}`;
 
 document.getElementById('retry').addEventListener('click', () => api.send('nav.go', { input: url }));
 document.getElementById('home').addEventListener('click', () => api.send('nav.go', { input: 'nazuna://newtab' }));
+const mimoTo = document.getElementById('mimoTo');
+if (mimoTo) mimoTo.addEventListener('click', () => api.send('cert.zaufaj', {}));

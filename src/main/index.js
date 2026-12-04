@@ -59,6 +59,8 @@ const ipc = require('./ipc');
 const widevine = require('./widevine');
 const updater = require('./updater');
 const security = require('./security');
+const certyfikaty = require('./certyfikaty');
+certyfikaty.init(app);
 const extensions = require('./extensions');
 const privacy = require('./privacy');
 const W = require('./window');

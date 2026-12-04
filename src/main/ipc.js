@@ -15,6 +15,7 @@ const widevine = require('./widevine');
 const defaultBrowser = require('./defaultBrowser');
 const updater = require('./updater');
 const security = require('./security');
+const certyfikaty = require('./certyfikaty');
 const diagnostics = require('./diagnostics');
 const privacy = require('./privacy');
 const importZakladek = require('./importzakladek');
@@ -193,6 +194,18 @@ const handlers = {
   // jesli wyglada jak adres strony (patrz forceSearch w navigate()).
   'nav.search': (win, p) => win.navigate(p.input, p.tabId || null, true),
 
+  /* Przycisk "Otworz mimo to" na stronie bledu certyfikatu. Adres bierzemy z
+     tego, co proces glowny zapamietal dla karty, nigdy z parametru strony, a
+     o tym, czy wyjatek jest mozliwy, decyduje certyfikaty.js (tylko
+     certyfikat, ktory wlasnie zostal odrzucony dla tego adresu). */
+  'cert.zaufaj': (win, _p, sender) => {
+    const tab = sender && win.tabs.find((t) => t.wc === sender);
+    if (!tab || !tab.wc || !tab.errorUrl) return;
+    const cel = tab.errorUrl;
+    if (!certyfikaty.zaufaj(cel)) return;
+    tab.errorUrl = null;
+    tab.wc.loadURL(cel).catch(() => {});
+  },
   /* Przycisk "przejdz mimo to" na nazuna://warning. Uzytkownik swiadomie
      omija ostrzezenie, wiec ladujemy prawdziwy adres wprost, bez ponownego
      pytania security.sprawdz() (patrz komentarz w window.js/Tab.otworz). */

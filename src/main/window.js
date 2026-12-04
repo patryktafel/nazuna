@@ -9,6 +9,7 @@ const sessions = require('./session');
 const adblock = require('./adblock');
 const extensions = require('./extensions');
 const security = require('./security');
+const certyfikaty = require('./certyfikaty');
 const starttrace = require('./starttrace');
 const diagnostics = require('./diagnostics');
 const monitory = require('./monitory');
@@ -620,6 +621,9 @@ class Tab {
       if (code === -20 && sessions.bladOdPodgladu(wc.id)) return;
       this.errorUrl = validatedURL;
       const params = new URLSearchParams({ url: validatedURL, code: String(code), description: description || '' });
+      // Blad certyfikatu: strona bledu dostaje przycisk "Otworz mimo to"
+      // (patrz certyfikaty.js), z innym opisem dla sieci lokalnej i internetu.
+      if (code <= -200 && code >= -219 && certyfikaty.mozna(validatedURL)) params.set('wyjatek', certyfikaty.lokalny(validatedURL) ? 'lokalny' : 'publiczny');
       wc.loadURL(`nazuna://error/?${params.toString()}`).catch(() => {});
       sync();
     });
@@ -2087,11 +2091,12 @@ class AppWindow {
       // wtedy pokazywac zamknietej klodki, bo zadne polaczenie nie doszlo do
       // skutku (dotyczy tez bledow certyfikatu, ktore i tak zaczynaja sie od
       // https:).
-      secure: active ? (!active.errorUrl && /^https:/.test(active.displayUrl)) : false,
+      // Strona otwarta mimo bledu certyfikatu tez nie dostaje zamknietej klodki.
+      secure: active ? (!active.errorUrl && /^https:/.test(active.displayUrl) && !certyfikaty.wyjatek(active.displayUrl)) : false,
       // Etykieta "Niezabezpieczona" idzie razem z przelacznikiem ostrzezen w
       // Ustawieniach - wylaczona ochrona, wylaczona i etykieta, zeby jedno
       // nie przeczylo drugiemu.
-      insecure: active && data.settings.get('securityWarningsEnabled', true) ? (/^http:/i.test(active.displayUrl) && !security.lokalny(host)) : false,
+      insecure: active && data.settings.get('securityWarningsEnabled', true) ? ((/^http:/i.test(active.displayUrl) && !security.lokalny(host)) || (!active.errorUrl && certyfikaty.wyjatek(active.displayUrl))) : false,
       internal: active ? /^nazuna:/.test(active.displayUrl) : false,
       loading: active ? active.loading : false,
       canGoBack: active && !active.wc.isDestroyed() ? moznaWstecz(active.wc) : false,
