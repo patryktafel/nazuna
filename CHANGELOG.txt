@@ -1,6 +1,27 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.122 - 4 grudnia 2026
+------------------------
+
+Wejscie na strone mimo bledu certyfikatu, ikony w wersji dla Linux
+
+- Strona bledu certyfikatu ma przycisk "Otworz mimo to". Wczesniej nie dalo
+  sie wejsc np. do panelu routera, ktory uzywa wlasnego certyfikatu
+  (https://adres-w-sieci-domowej). Dla urzadzen w sieci lokalnej strona
+  wyjasnia, skad bierze sie blad; dla stron z internetu ostrzega wyraznie.
+- Wyjatek dotyczy jednego adresu i jednego certyfikatu, trwa do zamkniecia
+  Nazuny i nie jest zapisywany. Po podmianie certyfikatu polaczenie znow sie
+  zatrzymuje. Strona otwarta w ten sposob ma w pasku otwarta klodke i
+  etykiete "Niezabezpieczona".
+- Dokladniejsze opisy bledow certyfikatu (zly adres, utrata waznosci,
+  nieznany wystawca).
+- Linux: komplet ikon programu w standardowych rozmiarach (16 do 512).
+  Paczka instalowala tylko ikone 1024x1024, ktorej czesc pulpitow, np.
+  COSMIC, nie pokazywala w menu programow.
+- Linux: identyfikator okna zgodny z wpisem w menu programow, zeby pulpit
+  laczyl otwarte okno z ikona Nazuny.
+
 0.1.121 - 2 grudnia 2026
 ------------------------
 
