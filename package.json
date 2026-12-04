@@ -2,7 +2,7 @@
   "name": "nazuna",
   "productName": "Nazuna",
   "desktopName": "nazuna.desktop",
-  "version": "0.1.122",
+  "version": "0.1.123",
   "description": "Nazuna - przegladarka internetowa stawiajaca na prywatnosc i szybkosc",
   "main": "src/main/index.js",
   "author": "Tafel",

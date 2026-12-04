@@ -1,6 +1,21 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.123 - 4 grudnia 2026
+------------------------
+
+Zapamietywanie wyjatku od bledu certyfikatu
+
+- Strona bledu certyfikatu ma dwie mozliwosci: "Tylko tym razem" (do
+  zamkniecia Nazuny) oraz "Otworz i zapamietaj". Zapamietany wyjatek sprawia,
+  ze pytanie przy tym adresie juz sie nie pojawia, np. przy panelu routera.
+- Zapamietany wyjatek dotyczy jednego adresu i jednego certyfikatu. Gdy
+  certyfikat sie zmieni, Nazuna zatrzyma polaczenie i zapyta ponownie.
+- Zapamietane wyjatki sa na liscie "Zapamietane zgody stron" w Ustawieniach
+  i mozna je tam usunac. Okno prywatne niczego nie zapamietuje.
+- Wejscie mimo bledu jest teraz w osobnej karcie pod glownymi przyciskami
+  strony bledu.
+
 0.1.122 - 4 grudnia 2026
 ------------------------
 
