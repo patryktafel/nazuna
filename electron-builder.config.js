@@ -177,7 +177,14 @@ module.exports = {
     target: [{ target: 'deb', arch: ['x64'] }, { target: 'pacman', arch: ['x64'] }],
     // Opiekun paczki jest wymagany przez oba formaty (deb i pacman).
     maintainer: 'Nazuna <nazuna@localhost>',
-    icon: 'build/icon.png',
+    /* Komplet ikon w standardowych rozmiarach (16 do 512). Z jednego pliku
+       1024x1024 paczka dostawala tylko ikone w rozmiarze, ktorego systemowy
+       zestaw ikon nie przewiduje, i czesc pulpitow (np. COSMIC) nie pokazywala
+       zadnej. Pliki powstaja z build/icon.png (tools/make-icon.py). */
+    icon: 'build/icons',
+    // Nazwa wpisu menu taka sama jak identyfikator okna (desktopName w
+    // package.json), zeby pulpit laczyl otwarte okno z ikona programu.
+    syncDesktopName: true,
     category: 'Network;WebBrowser',
     synopsis: 'Przeglądarka na silniku Chromium, stawiająca na prywatność',
     description: 'Nazuna to lekka przeglądarka na silniku Chromium, stawiająca na prywatność - wbudowany bloker reklam i skryptów śledzących, bez telemetrii, z ciemnym motywem.',

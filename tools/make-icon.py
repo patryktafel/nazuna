@@ -1,7 +1,7 @@
 # Ikona Nazuny w stylu "Lawendowa mgla" (wariant A wybrany przez uzytkownika 2026-11-08):
 # ciemna lawenda z poswiata (lawenda, roz, blekit) + kwiat w odcieniach lawendy.
 # Kwiat ma ten sam ksztalt co w aplikacji (viewBox 100: platki 14x21, srodek r=9).
-# Tworzy: build/icon.png, build/icon.ico, src/assets/icon.png oraz obrazki instalatora
+# Tworzy: build/icon.png, build/icon.ico, build/icons/ (Linux), src/assets/icon.png oraz obrazki instalatora
 # build/installerSidebar.bmp, build/uninstallerSidebar.bmp, build/installerHeader.bmp.
 # src/assets/mark.png (sam kwiat) zostaje bez zmian.
 # Uruchamiac z katalogu repo: python tools/make-icon.py
@@ -128,6 +128,11 @@ if __name__ == '__main__':
     duza = ikona(1024)
     duza.save('build/icon.png')
     ikona(512).save('src/assets/icon.png')
+    # Komplet rozmiarow dla paczek Linux (ikony systemowe maja stale rozmiary).
+    import os
+    os.makedirs('build/icons', exist_ok=True)
+    for n in (16, 24, 32, 48, 64, 96, 128, 256, 512):
+        duza.resize((n, n), Image.LANCZOS).save(f'build/icons/{n}x{n}.png', optimize=True)
     # Kazdy rozmiar .ico rysowany osobno (male bez poswiaty, kwiat nieco wiekszy = czytelniej).
     rozmiary = [16, 24, 32, 48, 64, 128, 256]
     obrazy = [ikona(s, 0.86 if s <= 32 else 0.80) for s in rozmiary]
