@@ -102,6 +102,99 @@ function kartaImportu() {
     </div>`;
 }
 
+/* Menedzer hasel (hasla.*). Lista bez hasel przychodzi przy otwarciu strony;
+   haslo jednego wpisu jest pobierane dopiero po kliknieciu "Pokaz" i znika
+   samo po pol minucie. */
+let haslaStan = null;
+let haslaLista = [];
+let haslaSzukam = false;
+let haslaFiltr = '';
+const haslaPokazane = new Map();
+const HASLO_WIDOCZNE_MS = 30 * 1000;
+async function wczytajHasla() {
+  haslaStan = await api.invoke('hasla.stan').catch(() => null) || { dostepny: false, powod: 'Nie udało się otworzyć sejfu.', liczba: 0 };
+  haslaLista = haslaStan.dostepny ? (await api.invoke('hasla.lista').catch(() => [])) || [] : [];
+}
+function haslaSlownie(n) {
+  if (n === 1) return '1 hasło';
+  const r10 = n % 10, r100 = n % 100;
+  return `${n} ${r10 >= 2 && r10 <= 4 && (r100 < 12 || r100 > 14) ? 'hasła' : 'haseł'}`;
+}
+function kartaHasel() {
+  if (cfg.prywatne) return '';
+  let srodek;
+  if (haslaStan === null) srodek = '<div class="row"><div class="body"><div class="sub">Wczytuję...</div></div></div>';
+  else if (!haslaStan.dostepny) srodek = `<div class="row"><div class="body"><div class="title">Zapisywanie haseł jest niedostępne</div><div class="sub">${esc(haslaStan.powod || '')}</div></div></div>`;
+  else {
+    const f = haslaFiltr.trim().toLowerCase();
+    const widoczne = f ? haslaLista.filter((h) => h.host.toLowerCase().includes(f) || h.login.toLowerCase().includes(f)) : haslaLista;
+    const wiersze = widoczne.map((h) => {
+      const jawne = haslaPokazane.get(h.id);
+      return `<div class="row">
+        <div class="body"><div class="title">${esc(h.host)}</div>
+          <div class="sub">${esc(h.login || 'bez loginu')} · <span class="ust-haslo${jawne !== undefined ? ' jawne' : ''}">${jawne !== undefined ? esc(jawne) : '••••••••'}</span></div></div>
+        <div class="ctl">
+          <button class="btn" data-haslo-pokaz="${esc(h.id)}">${jawne !== undefined ? 'Ukryj' : 'Pokaż'}</button>
+          <button class="btn" data-haslo-kopiuj="${esc(h.id)}">Kopiuj</button>
+          <button class="btn" data-haslo-zmien="${esc(h.id)}">Zmień</button>
+          <button class="btn danger" data-haslo-usun="${esc(h.id)}">Usuń</button>
+        </div>
+      </div>`;
+    }).join('');
+    srodek = `<div class="row">
+        <div class="body"><div class="title">Zapisane hasła</div><div class="sub">${haslaLista.length ? haslaSlownie(haslaLista.length) : 'Nie ma jeszcze żadnego zapisanego hasła'}</div></div>
+        <div class="ctl">
+          ${haslaLista.length > 6 ? `<input class="field" id="haslaFiltr" type="search" placeholder="Szukaj" value="${esc(haslaFiltr)}" style="width:150px" spellcheck="false">` : ''}
+          <button class="btn" id="hasloDodaj">Dodaj hasło</button>
+        </div>
+      </div>
+      ${wiersze ? `<div class="ust-zgody">${wiersze}</div>` : (haslaLista.length ? '<div class="row"><div class="body"><div class="sub">Nic nie pasuje do wyszukiwania</div></div></div>' : '')}
+      ${haslaLista.length ? `<div class="row">
+        <div class="body"><div class="title">Wszystkie hasła</div><div class="sub">Usuwa cały sejf z tego komputera</div></div>
+        <div class="ctl"><button class="btn danger" id="haslaUsunWszystkie">Usuń wszystkie</button></div>
+      </div>` : ''}`;
+  }
+  return `<div class="card" id="kartaHasel">
+      ${naglowek('lock', 'Hasła')}
+      ${srodek}
+      <div class="hint">Hasła są zapisane tylko na tym komputerze, zaszyfrowane, z kluczem pilnowanym przez system dla Twojego konta. Nazuna nie ma konta ani synchronizacji i nigdzie ich nie wysyła. Kto usiądzie przy odblokowanym komputerze, może je tutaj zobaczyć.</div>
+    </div>`;
+}
+/* Okienko dodawania albo zmiany wpisu. */
+function oknoHasla(wpis) {
+  const wrap = document.createElement('div');
+  wrap.className = 'ust-okno-tlo';
+  wrap.innerHTML = `<form class="ust-okno ust-okno-haslo" autocomplete="off">
+    <h3 class="ust-okno-tytul">${wpis ? 'Zmień zapisane hasło' : 'Dodaj hasło'}</h3>
+    <label class="ust-pole"><span>Adres strony</span><input class="field" name="adres" spellcheck="false" autocomplete="off" placeholder="example.com" value="${wpis ? esc(wpis.host) : ''}" ${wpis ? 'disabled' : ''}></label>
+    <label class="ust-pole"><span>Login</span><input class="field" name="login" spellcheck="false" autocomplete="off" value="${wpis ? esc(wpis.login) : ''}"></label>
+    <label class="ust-pole"><span>${wpis ? 'Nowe hasło (puste zostawia obecne)' : 'Hasło'}</span><input class="field" name="haslo" type="password" spellcheck="false" autocomplete="new-password"></label>
+    <div class="ust-okno-blad" role="alert"></div>
+    <div class="ust-okno-akcje">
+      <button class="btn" type="button" data-cancel>Anuluj</button>
+      <button class="btn primary" type="submit">Zapisz</button>
+    </div></form>`;
+  document.body.appendChild(wrap);
+  const form = wrap.querySelector('form');
+  (wpis ? form.elements.login : form.elements.adres).focus();
+  wrap.addEventListener('mousedown', (e) => { if (e.target === wrap) wrap.remove(); });
+  wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') wrap.remove(); });
+  form.querySelector('[data-cancel]').addEventListener('click', () => wrap.remove());
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const dane = { adres: form.elements.adres.value, login: form.elements.login.value, haslo: form.elements.haslo.value };
+    const r = wpis
+      ? await api.invoke('hasla.zmien', { id: wpis.id, login: dane.login, haslo: dane.haslo }).catch(() => null)
+      : await api.invoke('hasla.dodaj', dane).catch(() => null);
+    if (!r || !r.ok) { form.querySelector('.ust-okno-blad').textContent = (r && r.powod) || 'Nie udało się zapisać.'; return; }
+    wrap.remove();
+    haslaPokazane.clear();
+    await wczytajHasla();
+    render();
+    toast(wpis ? 'Zapisano zmiany' : (r.zmieniono ? 'Zmieniono hasło dla tego loginu' : 'Hasło zapisane'));
+  });
+}
+
 /* Zapamietane zgody stron (zgody.lista / zgody.usun). Pobierane przy otwarciu
    strony i po kazdym usunieciu; trzymane tu z tego samego powodu co importy. */
 let zgody = null;
@@ -280,6 +373,7 @@ function render() {
       ${toggleRow('passkeys', 'Klucze dostępu (passkeys)', 'Logowanie odciskiem palca, PIN-em albo kodem z telefonu, zamiast hasła. Przy kilku kontach na jednym kluczu Nazuna pokaże listę do wyboru. Gdy wyłączone, strony od razu pokazują pole na hasło. Zmiana działa od nowej karty')}
     </div>
 
+    ${kartaHasel()}
     ${kartaZgod()}
     <div class="card">
       ${naglowek('shield', 'Blokowanie treści')}
@@ -382,6 +476,55 @@ function render() {
     importySzukam = true;
     api.invoke('import.wykryj').catch(() => []).then((l) => { importy = l || []; render(); });
   }
+  if (haslaStan === null && !haslaSzukam && !cfg.prywatne) {
+    haslaSzukam = true;
+    wczytajHasla().then(render);
+  }
+  const hd = document.getElementById('hasloDodaj');
+  if (hd) hd.addEventListener('click', () => oknoHasla(null));
+  const hf = document.getElementById('haslaFiltr');
+  if (hf) hf.addEventListener('input', () => {
+    haslaFiltr = hf.value;
+    const poz = hf.selectionStart;
+    render();
+    const nowe = document.getElementById('haslaFiltr');
+    if (nowe) { nowe.focus(); nowe.setSelectionRange(poz, poz); }
+  });
+  page.querySelectorAll('[data-haslo-pokaz]').forEach((b) => b.addEventListener('click', async () => {
+    const id = b.dataset.hasloPokaz;
+    if (haslaPokazane.has(id)) { haslaPokazane.delete(id); render(); return; }
+    const r = await api.invoke('hasla.pokaz', { id }).catch(() => null);
+    if (!r || typeof r.haslo !== 'string') { toast('Nie udało się odczytać hasła'); return; }
+    haslaPokazane.set(id, r.haslo);
+    render();
+    setTimeout(() => { if (haslaPokazane.delete(id)) render(); }, HASLO_WIDOCZNE_MS);
+  }));
+  page.querySelectorAll('[data-haslo-kopiuj]').forEach((b) => b.addEventListener('click', async () => {
+    const ok = await api.invoke('hasla.kopiuj', { id: b.dataset.hasloKopiuj }).catch(() => false);
+    toast(ok ? 'Hasło skopiowane. Schowek wyczyści się za minutę' : 'Nie udało się skopiować hasła');
+  }));
+  page.querySelectorAll('[data-haslo-zmien]').forEach((b) => b.addEventListener('click', () => {
+    const w = haslaLista.find((h) => h.id === b.dataset.hasloZmien);
+    if (w) oknoHasla(w);
+  }));
+  page.querySelectorAll('[data-haslo-usun]').forEach((b) => b.addEventListener('click', async () => {
+    const w = haslaLista.find((h) => h.id === b.dataset.hasloUsun);
+    if (!w || !confirm(`Usunąć zapisane hasło do ${w.host}${w.login ? ` (${w.login})` : ''}?`)) return;
+    await api.invoke('hasla.usun', { id: w.id }).catch(() => false);
+    haslaPokazane.delete(w.id);
+    await wczytajHasla();
+    render();
+    toast('Hasło usunięte');
+  }));
+  const huw = document.getElementById('haslaUsunWszystkie');
+  if (huw) huw.addEventListener('click', async () => {
+    if (!confirm('Usunąć wszystkie zapisane hasła z tego komputera? Tego nie da się cofnąć.')) return;
+    await api.invoke('hasla.usunWszystkie').catch(() => false);
+    haslaPokazane.clear();
+    await wczytajHasla();
+    render();
+    toast('Usunięto wszystkie hasła');
+  });
   if (zgody === null && !zgodySzukam && !cfg.prywatne) {
     zgodySzukam = true;
     api.invoke('zgody.lista').catch(() => []).then((l) => { zgody = l || []; render(); });

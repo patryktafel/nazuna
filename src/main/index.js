@@ -61,6 +61,7 @@ const updater = require('./updater');
 const security = require('./security');
 const certyfikaty = require('./certyfikaty');
 certyfikaty.init(app);
+const hasla = require('./hasla');
 const extensions = require('./extensions');
 const privacy = require('./privacy');
 const W = require('./window');
@@ -456,7 +457,8 @@ if (!gotLock) {
       data.bookmarksStore.flush(),
       data.downloadsStore.flush(),
       data.siteStore.flush(),
-      data.extensionsStore.flush()
+      data.extensionsStore.flush(),
+      hasla.domknij()
     ]).finally(() => app.quit());
   });
 

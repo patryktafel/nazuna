@@ -16,6 +16,7 @@ const defaultBrowser = require('./defaultBrowser');
 const updater = require('./updater');
 const security = require('./security');
 const certyfikaty = require('./certyfikaty');
+const hasla = require('./hasla');
 const diagnostics = require('./diagnostics');
 const privacy = require('./privacy');
 const importZakladek = require('./importzakladek');
@@ -523,6 +524,18 @@ const handlers = {
     return [];
   },
 
+  /* Menedzer hasel (hasla.js). Lista i hasla sa dostepne wylacznie dla strony
+     nazuna://settings w zwyklym oknie; pasek, inne strony wewnetrzne i okno
+     prywatne nie maja do nich dostepu. */
+  'hasla.stan': (win, _p, sender) => (zUstawien(win, sender) ? hasla.stan() : { dostepny: false, powod: '', liczba: 0 }),
+  'hasla.lista': (win, _p, sender) => (zUstawien(win, sender) ? hasla.lista() : []),
+  'hasla.pokaz': (win, p, sender) => (zUstawien(win, sender) ? { haslo: hasla.haslo(String(p.id || '')) } : { haslo: null }),
+  'hasla.kopiuj': (win, p, sender) => (zUstawien(win, sender) ? hasla.kopiuj(String(p.id || '')) : false),
+  'hasla.dodaj': (win, p, sender) => (zUstawien(win, sender) ? hasla.dodaj({ adres: p.adres, login: p.login, haslo: p.haslo }) : { ok: false }),
+  'hasla.zmien': (win, p, sender) => (zUstawien(win, sender) ? hasla.zmien(String(p.id || ''), { login: p.login, haslo: p.haslo }) : { ok: false }),
+  'hasla.usun': (win, p, sender) => (zUstawien(win, sender) ? hasla.usun(String(p.id || '')) : false),
+  'hasla.usunWszystkie': (win, _p, sender) => (zUstawien(win, sender) ? hasla.usunWszystkie() : false),
+
   /* ----------------------------------------------------------------- app */
   'app.state': (win) => win.state(),
   'app.suggest': (win, p) => suggest(p.query),
@@ -741,6 +754,17 @@ async function reloadExtensions() {
    (shell) przechodzi zawsze, a z dowolnej strony tylko srodkowy klik w link
    (patrz auxclick w preload/web.js). */
 const Z_KAZDEJ_STRONY = new Set(['link.middleClick']);
+/* Dostep do hasel: tylko glowna ramka strony nazuna://settings w zwyklym
+   oknie. Ogolna kontrola nadawcy (nizej) przepuszcza tez pasek i pozostale
+   strony nazuna://, a tu to za szeroko. */
+function zUstawien(win, sender) {
+  try {
+    if (!win || win.isPrivate || !sender || sender === win.shell) return false;
+    const ramka = sender.mainFrame;
+    return !!ramka && /^nazuna:\/\/settings(\/|\?|#|$)/i.test(String(ramka.url || ''));
+  } catch (_) { return false; }
+}
+
 function nadawcaDozwolony(event, win, method) {
   if (win.shell === event.sender) return true;
   if (Z_KAZDEJ_STRONY.has(method)) return true;
