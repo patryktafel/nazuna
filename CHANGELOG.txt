@@ -1,6 +1,33 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.125 - 5 grudnia 2026
+------------------------
+
+Menedzer hasel
+
+- Nazuna zapamietuje loginy i hasla do stron. Wszystko zostaje na tym
+  komputerze: nie ma konta, synchronizacji ani wysylania danych.
+- Po zalogowaniu na stronie w rogu okna pojawia sie pytanie, czy zapisac
+  haslo (albo zaktualizowac zapisane). Mozna tez wybrac "Nigdy dla tej
+  strony". W oknie prywatnym pytanie sie nie pojawia.
+- Po kliknieciu w puste pole logowania pod polem pokazuje sie lista kont
+  zapisanych dla tej strony. Login i haslo trafiaja na strone dopiero po
+  wybraniu konta. W Ustawieniach mozna wlaczyc wypelnianie bez pytania
+  (domyslnie wylaczone).
+- Ustawienia, karta "Hasla": lista zapisanych hasel z wyszukiwaniem,
+  dodawanie, pokazywanie na zadanie, kopiowanie (schowek czysci sie po
+  minucie), zmiana i usuwanie.
+- Szyfrowanie: kazdy wpis (adres strony, login, haslo) jest szyfrowany
+  AES-256-GCM, a klucz chroni system operacyjny dla konta uzytkownika (DPAPI
+  w Windows, pek kluczy w Linux). Plik skopiowany na inny komputer jest
+  nieczytelny. W Linux bez peku kluczy zapisywanie hasel jest niedostepne.
+- Przenoszenie hasel: zapis do pliku zaszyfrowanego wlasnym haslem (do
+  wczytania w innej Nazunie) albo do pliku CSV bez szyfrowania (dla innych
+  przegladarek). Wczytywanie obu formatow oraz plikow CSV z Chrome, Edge i
+  Firefoksa.
+- Okienka w Ustawieniach sa czytelne takze w jasnych wygladach.
+
 0.1.124 - 5 grudnia 2026
 ------------------------
 
