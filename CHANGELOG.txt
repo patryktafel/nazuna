@@ -1,6 +1,20 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.124 - 5 grudnia 2026
+------------------------
+
+Zakladki do pliku i z pliku
+
+- Zakladki mozna zapisac do pliku i wczytac z pliku. Przyciski "Wczytaj z
+  pliku" i "Zapisz do pliku" sa na stronie Zakladki oraz w Ustawieniach, w
+  karcie "Przenoszenie zakladek".
+- Plik to zwykly plik HTML z zakladkami, zgodny z Chrome, Firefoksem i
+  Edge: plik z Nazuny da sie wczytac w innej przegladarce i odwrotnie.
+- Wczytanie do pustej Nazuny odtwarza uklad paska i menu zakladek. Gdy
+  zakladki juz sa, nowe trafiaja do folderu "Z pliku", a powtorki sa
+  pomijane. Wczytywane sa tylko adresy stron (http i https).
+
 0.1.123 - 4 grudnia 2026
 ------------------------
 
