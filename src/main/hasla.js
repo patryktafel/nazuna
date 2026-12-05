@@ -148,7 +148,7 @@ function stan() {
 function lista() {
   if (!otworz()) return [];
   return wpisy
-    .map((w) => ({ id: w.id, adres: w.adres, host: hostZ(w.adres), login: w.login, zmieniono: w.zmieniono }))
+    .map((w) => ({ id: w.id, adres: w.adres, host: hostZ(w.adres), login: w.login, utworzono: w.utworzono, zmieniono: w.zmieniono }))
     .sort((a, b) => a.host.localeCompare(b.host) || a.login.localeCompare(b.login));
 }
 

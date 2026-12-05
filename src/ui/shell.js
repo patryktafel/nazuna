@@ -1787,6 +1787,7 @@ function mainMenu() {
     { id: 'bookmarks', label: 'Menedżer zakładek', icon: 'bookmark', accel: 'Ctrl+Shift+O' },
     { id: 'history', label: 'Historia', icon: 'clock', accel: 'Ctrl+H' },
     { id: 'downloads', label: 'Pobrane', icon: 'download', accel: 'Ctrl+J' },
+    { id: 'hasla', label: 'Hasła', icon: 'lock' },
     { id: 'extensions', label: 'Rozszerzenia', icon: 'puzzle' },
     { type: 'separator' },
     { id: 'find', label: 'Znajdź na stronie', icon: 'search', accel: 'Ctrl+F' },
@@ -2044,7 +2045,7 @@ function hasloPodpowiedz(payload) {
   node.addEventListener('click', (e) => {
     const poz = e.target.closest('[data-haslo]');
     if (poz) { api.send('hasla.wybor', { klucz: payload.klucz, id: pozycje[Number(poz.dataset.haslo)].id }); closePopover(true); return; }
-    if (e.target.closest('[data-haslo-ustawienia]')) { closePopover(); api.send('tab.new', { url: 'nazuna://settings' }); }
+    if (e.target.closest('[data-haslo-ustawienia]')) { closePopover(); api.send('tab.new', { url: 'nazuna://hasla' }); }
   });
 }
 

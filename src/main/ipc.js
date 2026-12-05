@@ -526,20 +526,20 @@ const handlers = {
   },
 
   /* Menedzer hasel (hasla.js). Lista i hasla sa dostepne wylacznie dla strony
-     nazuna://settings w zwyklym oknie; pasek, inne strony wewnetrzne i okno
-     prywatne nie maja do nich dostepu. */
-  'hasla.stan': (win, _p, sender) => (zUstawien(win, sender) ? hasla.stan() : { dostepny: false, powod: '', liczba: 0 }),
-  'hasla.lista': (win, _p, sender) => (zUstawien(win, sender) ? hasla.lista() : []),
-  'hasla.pokaz': (win, p, sender) => (zUstawien(win, sender) ? { haslo: hasla.haslo(String(p.id || '')) } : { haslo: null }),
-  'hasla.kopiuj': (win, p, sender) => (zUstawien(win, sender) ? hasla.kopiuj(String(p.id || '')) : false),
-  'hasla.dodaj': (win, p, sender) => (zUstawien(win, sender) ? hasla.dodaj({ adres: p.adres, login: p.login, haslo: p.haslo }) : { ok: false }),
-  'hasla.zmien': (win, p, sender) => (zUstawien(win, sender) ? hasla.zmien(String(p.id || ''), { login: p.login, haslo: p.haslo }) : { ok: false }),
-  'hasla.usun': (win, p, sender) => (zUstawien(win, sender) ? hasla.usun(String(p.id || '')) : false),
-  'hasla.usunWszystkie': (win, _p, sender) => (zUstawien(win, sender) ? hasla.usunWszystkie() : false),
+     nazuna://hasla w zwyklym oknie; pasek, inne strony wewnetrzne i okno
+     prywatne nie maja do nich dostepu. Ustawienia dostaja tylko stan sejfu. */
+  'hasla.stan': (win, _p, sender) => (zStronyHasel(win, sender, true) ? hasla.stan() : { dostepny: false, powod: '', liczba: 0 }),
+  'hasla.lista': (win, _p, sender) => (zStronyHasel(win, sender) ? hasla.lista() : []),
+  'hasla.pokaz': (win, p, sender) => (zStronyHasel(win, sender) ? { haslo: hasla.haslo(String(p.id || '')) } : { haslo: null }),
+  'hasla.kopiuj': (win, p, sender) => (zStronyHasel(win, sender) ? hasla.kopiuj(String(p.id || '')) : false),
+  'hasla.dodaj': (win, p, sender) => (zStronyHasel(win, sender) ? hasla.dodaj({ adres: p.adres, login: p.login, haslo: p.haslo }) : { ok: false }),
+  'hasla.zmien': (win, p, sender) => (zStronyHasel(win, sender) ? hasla.zmien(String(p.id || ''), { login: p.login, haslo: p.haslo }) : { ok: false }),
+  'hasla.usun': (win, p, sender) => (zStronyHasel(win, sender) ? hasla.usun(String(p.id || '')) : false),
+  'hasla.usunWszystkie': (win, _p, sender) => (zStronyHasel(win, sender) ? hasla.usunWszystkie() : false),
   /* Hasla do pliku i z pliku. Plik wskazuje uzytkownik w oknie systemowym.
      format 'nazuna' = plik zaszyfrowany haslem z p.haslo, 'csv' = bez szyfrowania. */
   'hasla.eksport': async (win, p, sender) => {
-    if (!zUstawien(win, sender)) return { ok: false };
+    if (!zStronyHasel(win, sender)) return { ok: false };
     const csv = p.format === 'csv';
     const wynik = csv ? hasla.eksportCsv() : hasla.eksportZaszyfrowany(p.haslo);
     if (!wynik.ok) return { ok: false, powod: wynik.powod };
@@ -556,7 +556,7 @@ const handlers = {
      haslo. Tresc pliku czeka w pamieci procesu glownego pod jednorazowym
      kluczem; strona ustawien nie podaje sciezki ani tresci. */
   'hasla.import': async (win, p, sender) => {
-    if (!zUstawien(win, sender)) return { ok: false };
+    if (!zStronyHasel(win, sender)) return { ok: false };
     let tekst;
     const klucz = p && typeof p.klucz === 'string' ? p.klucz : '';
     if (klucz) {
@@ -754,6 +754,7 @@ function menuAction(win, id, value) {
     case 'new-window': W.createWindow({}); break;
     case 'new-private': W.createWindow({ isPrivate: true }); break;
     case 'history': win.newTab({ url: 'nazuna://history' }); break;
+    case 'hasla': win.newTab({ url: 'nazuna://hasla' }); break;
     case 'bookmarks': win.newTab({ url: 'nazuna://bookmarks' }); break;
     case 'downloads': win.newTab({ url: 'nazuna://downloads' }); break;
     case 'extensions': win.newTab({ url: 'nazuna://extensions' }); break;
@@ -815,14 +816,17 @@ const Z_KAZDEJ_STRONY = new Set(['link.middleClick', 'hasla.zgloszenie', 'hasla.
 // Tresc wybranego pliku z haslami czekajaca na haslo do pliku (patrz 'hasla.import').
 const importHaselCzeka = new Map();
 
-/* Dostep do hasel: tylko glowna ramka strony nazuna://settings w zwyklym
-   oknie. Ogolna kontrola nadawcy (nizej) przepuszcza tez pasek i pozostale
-   strony nazuna://, a tu to za szeroko. */
-function zUstawien(win, sender) {
+/* Dostep do hasel: tylko glowna ramka strony nazuna://hasla w zwyklym oknie.
+   Ogolna kontrola nadawcy (nizej) przepuszcza tez pasek i pozostale strony
+   nazuna://, a tu to za szeroko. */
+function zStronyHasel(win, sender, takzeUstawienia) {
   try {
     if (!win || win.isPrivate || !sender || sender === win.shell) return false;
     const ramka = sender.mainFrame;
-    return !!ramka && /^nazuna:\/\/settings(\/|\?|#|$)/i.test(String(ramka.url || ''));
+    const adres = String((ramka && ramka.url) || '');
+    if (/^nazuna:\/\/hasla(\/|\?|#|$)/i.test(adres)) return true;
+    // Ustawienia pokazuja tylko, czy sejf dziala i ile jest w nim hasel.
+    return !!takzeUstawienia && /^nazuna:\/\/settings(\/|\?|#|$)/i.test(adres);
   } catch (_) { return false; }
 }
 
