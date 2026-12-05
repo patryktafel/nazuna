@@ -40,13 +40,14 @@ function sciezka() { return path.join(app.getPath('userData'), 'hasla.json'); }
 
 /* Czy system potrafi naprawde zaszyfrowac klucz sejfu. */
 function ochronaSystemu() {
+  const BRAK_PEKU = 'W systemie nie działa pęk kluczy (np. GNOME Keyring albo KWallet), a bez niego haseł nie da się bezpiecznie zaszyfrować.';
   try {
-    if (!safeStorage.isEncryptionAvailable()) return 'System nie udostępnia szyfrowania danych dla tego konta.';
     if (process.platform === 'linux') {
+      if (!safeStorage.isEncryptionAvailable()) return BRAK_PEKU;
       const zaplecze = safeStorage.getSelectedStorageBackend();
-      if (zaplecze === 'basic_text' || zaplecze === 'unknown') {
-        return 'W systemie nie działa pęk kluczy (np. GNOME Keyring albo KWallet), a bez niego haseł nie da się bezpiecznie zaszyfrować.';
-      }
+      if (zaplecze === 'basic_text' || zaplecze === 'unknown') return BRAK_PEKU;
+    } else if (!safeStorage.isEncryptionAvailable()) {
+      return 'System nie udostępnia szyfrowania danych dla tego konta.';
     }
     return '';
   } catch (_) { return 'Nie udało się sprawdzić szyfrowania w systemie.'; }
