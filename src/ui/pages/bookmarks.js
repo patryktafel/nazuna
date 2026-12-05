@@ -16,6 +16,8 @@ function render() {
 
   page.innerHTML = head('Zakładki', 'bookmark', `
     <input class="field search" id="search" type="search" placeholder="Szukaj w zakładkach" value="${esc(query)}">
+    <button class="btn" id="zakladkiImport">Wczytaj z pliku</button>
+    <button class="btn" id="zakladkiEksport">Zapisz do pliku</button>
     <button class="btn" id="addFolder">Nowy folder</button>`) +
     (folders.length ? `<div class="card"><h2>Foldery</h2>${folders.map(rowHtml).join('')}</div>` : '') +
     (links.length
@@ -25,6 +27,18 @@ function render() {
         + `${query ? '<div class="empty-hint">Spróbuj innego słowa albo fragmentu adresu.</div>' : ''}</div>`);
 
   document.getElementById('search').addEventListener('input', (e) => { query = e.target.value; render(); });
+  // Zakladki do pliku i z pliku (HTML zgodny z innymi przegladarkami).
+  const slownie = (n) => (n === 1 ? '1 zakładka' : `${n} ${n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'zakładki' : 'zakładek'}`);
+  document.getElementById('zakladkiImport').addEventListener('click', async () => {
+    const r = await api.invoke('zakladki.import').catch(() => null);
+    if (!r || r.anulowano) return;
+    toast(r.ok ? `Wczytano: ${slownie(r.dodane)}${r.pominiete ? ` (pominięto powtórki: ${r.pominiete})` : ''}` : (r.powod || 'Nie udało się wczytać pliku'));
+  });
+  document.getElementById('zakladkiEksport').addEventListener('click', async () => {
+    const r = await api.invoke('zakladki.eksport').catch(() => null);
+    if (!r || r.anulowano) return;
+    toast(r.ok ? `Zapisano: ${slownie(r.liczba)} w pliku ${r.plik}` : (r.powod || 'Nie udało się zapisać pliku'));
+  });
   document.getElementById('addFolder').addEventListener('click', async () => {
     await api.invoke('bookmarks.addFolder', { title: 'Nowy folder', parent: 'bar' });
     load();

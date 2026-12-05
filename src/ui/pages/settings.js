@@ -67,6 +67,14 @@ function zakladkiSlownie(n) {
   const r10 = n % 10, r100 = n % 100;
   return `${n} ${r10 >= 2 && r10 <= 4 && (r100 < 12 || r100 > 14) ? 'zakładki' : 'zakładek'}`;
 }
+let plikZakladekOpis = '';
+/* Wynik zapisu albo wczytania pliku z zakladkami jako jedno zdanie. */
+function opisWynikuPliku(r, eksport) {
+  if (!r || r.anulowano) return '';
+  if (!r.ok) return r.powod || 'Nie udało się';
+  if (eksport) return `Zapisano: ${zakladkiSlownie(r.liczba)} w pliku ${r.plik}`;
+  return `Wczytano: ${zakladkiSlownie(r.dodane)}${r.pominiete ? ` (pominięto powtórki: ${r.pominiete})` : ''}`;
+}
 function kartaImportu() {
   if (cfg.prywatne) return '';
   let wiersze;
@@ -84,9 +92,13 @@ function kartaImportu() {
       </div>`;
   }).join('');
   return `<div class="card">
-      ${naglowek('bookmark', 'Zakładki z innej przeglądarki')}
+      ${naglowek('bookmark', 'Przenoszenie zakładek')}
       ${wiersze}
-      <div class="hint">Pasek zakładek trafi na pasek Nazuny, reszta do menu zakładek, w folderze z nazwą przeglądarki. Powtórki są pomijane, nic nie jest wysyłane do internetu.</div>
+      <div class="row">
+        <div class="body"><div class="title">Plik z zakładkami</div><div class="sub">${esc(plikZakladekOpis || 'Zapisz zakładki Nazuny do pliku albo wczytaj plik z innej przeglądarki. To zwykły plik HTML, który rozumieją Chrome, Firefox i Edge')}</div></div>
+        <div class="ctl"><button class="btn" id="zakladkiImport">Wczytaj z pliku</button><button class="btn" id="zakladkiEksport">Zapisz do pliku</button></div>
+      </div>
+      <div class="hint">Pasek zakładek trafi na pasek Nazuny, reszta do menu zakładek. Powtórki są pomijane, nic nie jest wysyłane do internetu.</div>
     </div>`;
 }
 
@@ -354,6 +366,18 @@ function render() {
     importWyniki[id] = await api.invoke('import.zakladki', { id }).catch(() => null) || { ok: false };
     render();
   }));
+  const zi = document.getElementById('zakladkiImport');
+  if (zi) zi.addEventListener('click', async () => {
+    const r = await api.invoke('zakladki.import').catch(() => null);
+    const opis = opisWynikuPliku(r, false);
+    if (opis) { plikZakladekOpis = opis; render(); toast(opis); }
+  });
+  const ze = document.getElementById('zakladkiEksport');
+  if (ze) ze.addEventListener('click', async () => {
+    const r = await api.invoke('zakladki.eksport').catch(() => null);
+    const opis = opisWynikuPliku(r, true);
+    if (opis) { plikZakladekOpis = opis; render(); toast(opis); }
+  });
   if (importy === null && !importySzukam && !cfg.prywatne) {
     importySzukam = true;
     api.invoke('import.wykryj').catch(() => []).then((l) => { importy = l || []; render(); });

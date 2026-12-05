@@ -104,6 +104,10 @@
   :root[data-motyw="mgla"] .list-item .acts,
   :root[data-motyw="mgla"] .list-item > .icon { transform: none; transition: none; }
 }
+/* Naglowek ma wyszukiwarke i trzy przyciski: pole kurczy sie pierwsze, zeby
+   przyciski nie spadaly do drugiego rzedu w wezszym oknie. */
+.page-head .search, :root[data-motyw="mgla"] .page-head .search { width: auto; flex: 0 1 180px; min-width: 96px; }
+.page-head .btn { flex: none; white-space: nowrap; }
 </style>
 </head>
 <body>

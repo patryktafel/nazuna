@@ -213,8 +213,16 @@ function importuj(id) {
   if (!z) return { ok: false, powod: 'Nie znaleziono tej przeglądarki' };
   let d;
   try { d = z.czytaj(); } catch (err) { return { ok: false, powod: 'Nie udało się odczytać zakładek' }; }
-  const licznik = { dodane: 0, pominiete: 0 };
   const nazwaFolderu = `Z ${z.przegladarka}${z.profil && z.profil !== 'default-release' ? ` (${z.profil})` : ''}`;
+  return wstawDrzewo(d, nazwaFolderu, false);
+}
+
+/* Wstawia odczytane zakladki ({ pasek, menu }) do Nazuny. Pasek trafia na
+   pasek (wprost, gdy jest pusty, inaczej do folderu), reszta do menu
+   zakladek. menuWprost: przy imporcie z pliku do pustego menu zakladki ida
+   wprost, bez folderu, zeby plik wyeksportowany z Nazuny odtwarzal uklad. */
+function wstawDrzewo(d, nazwaFolderu, menuWprost) {
+  const licznik = { dodane: 0, pominiete: 0 };
   const juzWMiejscu = (gdzie) => new Set(data.bookmarkList()
     .filter((b) => b.type === 'link' && data.miejsceZakladki(b.parent) === gdzie).map((b) => b.url));
   if (d.pasek.length) {
@@ -227,12 +235,123 @@ function importuj(id) {
   }
   if (d.menu.length) {
     const wMenu = juzWMiejscu('menu');
-    const folder = data.addFolder(nazwaFolderu, 'menu');
+    const pusteMenu = !data.bookmarkList().some((b) => b.parent === 'menu' || b.parent === 'other');
+    const cel = menuWprost && pusteMenu ? 'menu' : data.addFolder(nazwaFolderu, 'menu').id;
     const przed = licznik.dodane;
-    wstaw(d.menu, folder.id, wMenu, licznik);
-    if (licznik.dodane === przed) data.removeBookmark(folder.id);
+    wstaw(d.menu, cel, wMenu, licznik);
+    if (cel !== 'menu' && licznik.dodane === przed) data.removeBookmark(cel);
   }
   return { ok: true, ...licznik };
 }
 
-module.exports = { wykryj, importuj };
+/* ------------------------------------------------- plik z zakladkami (HTML)
+   Format "Netscape Bookmark File", ten sam, ktory zapisuja i wczytuja Chrome,
+   Firefox, Edge i inne przegladarki. Plik z Nazuny da sie wiec wczytac gdzie
+   indziej, a plik z innej przegladarki w Nazunie. */
+const LIMIT_PLIKU = 32 * 1024 * 1024;
+
+function encje(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function bezEncji(s) {
+  return String(s).replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (cale, e) => {
+    const k = e.toLowerCase();
+    if (k === 'amp') return '&';
+    if (k === 'lt') return '<';
+    if (k === 'gt') return '>';
+    if (k === 'quot') return '"';
+    if (k === 'apos') return "'";
+    if (k === 'nbsp') return ' ';
+    const kod = k[1] === 'x' ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10);
+    try { return Number.isFinite(kod) && kod > 0 ? String.fromCodePoint(kod) : cale; } catch (_) { return cale; }
+  });
+}
+
+/** Zakladki Nazuny jako tekst pliku HTML. Zwraca tez liczbe zapisanych linkow. */
+function eksportHtml() {
+  const items = data.bookmarkList();
+  let liczba = 0;
+  const dzieci = (parent, wciecie) => {
+    let wynik = '';
+    for (const b of items) {
+      const tutaj = b.parent === parent || (parent === 'menu' && b.parent === 'other');
+      if (!tutaj) continue;
+      const data1 = Math.floor((b.ts || Date.now()) / 1000);
+      if (b.type === 'link') {
+        if (!dozwolonyAdres(b.url)) continue;
+        liczba++;
+        wynik += `${wciecie}<DT><A HREF="${encje(b.url)}" ADD_DATE="${data1}">${encje(b.title || b.url)}</A>\n`;
+      } else if (b.type === 'folder') {
+        wynik += `${wciecie}<DT><H3 ADD_DATE="${data1}">${encje(b.title || 'Folder')}</H3>\n${wciecie}<DL><p>\n${dzieci(b.id, wciecie + '    ')}${wciecie}</DL><p>\n`;
+      } else if (b.type === 'separator') {
+        wynik += `${wciecie}<HR>\n`;
+      }
+    }
+    return wynik;
+  };
+  const pasek = dzieci('bar', '        ');
+  const menu = dzieci('menu', '    ');
+  const tekst = '<!DOCTYPE NETSCAPE-Bookmark-file-1>\n'
+    + '<!-- This is an automatically generated file.\n     It will be read and overwritten.\n     DO NOT EDIT! -->\n'
+    + '<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">\n'
+    + '<TITLE>Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n'
+    + `    <DT><H3 PERSONAL_TOOLBAR_FOLDER="true">Pasek zakładek</H3>\n    <DL><p>\n${pasek}    </DL><p>\n`
+    + menu
+    + '</DL><p>\n';
+  return { tekst, liczba };
+}
+
+/** Czyta plik HTML z zakladkami do postaci { pasek, menu }. */
+function parsujHtml(tekst) {
+  const korzen = { dzieci: [], pasek: false };
+  const stos = [korzen];
+  let oczekujacy = null;   // folder z ostatniego <H3>, czekajacy na swoje <DL>
+  const re = /<DT>\s*<H3([^>]*)>([\s\S]*?)<\/H3>|<DT>\s*<A([^>]*)>([\s\S]*?)<\/A>|<DL[^>]*>|<\/DL>/gi;
+  let m;
+  while ((m = re.exec(tekst))) {
+    const znacznik = m[0];
+    const szczyt = stos[stos.length - 1];
+    if (m[1] !== undefined) {
+      oczekujacy = { typ: 'folder', tytul: bezEncji(m[2].replace(/<[^>]*>/g, '')).trim() || 'Folder', dzieci: [], pasek: /PERSONAL_TOOLBAR_FOLDER\s*=\s*"?true/i.test(m[1]) };
+      szczyt.dzieci.push(oczekujacy);
+    } else if (m[3] !== undefined) {
+      const href = /HREF\s*=\s*"([^"]*)"/i.exec(m[3]) || /HREF\s*=\s*'([^']*)'/i.exec(m[3]);
+      const url = href ? bezEncji(href[1]).trim() : '';
+      if (dozwolonyAdres(url)) szczyt.dzieci.push({ typ: 'link', tytul: bezEncji(m[4].replace(/<[^>]*>/g, '')).trim(), url });
+    } else if (/^<DL/i.test(znacznik)) {
+      // <DL> zaraz po <H3> otwiera ten folder; pierwszy <DL> pliku to korzen.
+      if (oczekujacy) { stos.push(oczekujacy); oczekujacy = null; } else if (stos.length > 1 || korzen.otwarty) stos.push({ dzieci: szczyt.dzieci });
+      korzen.otwarty = true;
+    } else if (stos.length > 1) {
+      stos.pop();
+      oczekujacy = null;
+    }
+  }
+  const czysc = (wezly) => wezly
+    .map((w) => (w.typ === 'folder' ? { typ: 'folder', tytul: w.tytul, dzieci: czysc(w.dzieci), pasek: w.pasek } : w))
+    .filter((w) => w.typ === 'link' || w.dzieci.length);
+  const wszystko = czysc(korzen.dzieci);
+  const pasek = [];
+  const menu = [];
+  for (const w of wszystko) {
+    if (w.typ === 'folder' && w.pasek) pasek.push(...w.dzieci);
+    else menu.push(w);
+  }
+  const bezZnacznika = (wezly) => wezly.map((w) => (w.typ === 'folder' ? { typ: 'folder', tytul: w.tytul, dzieci: bezZnacznika(w.dzieci) } : w));
+  return { pasek: bezZnacznika(pasek), menu: bezZnacznika(menu) };
+}
+
+/** Wczytuje zakladki z pliku HTML wskazanego przez uzytkownika. */
+function importujZPliku(plik) {
+  let tekst;
+  try {
+    if (fs.statSync(plik).size > LIMIT_PLIKU) return { ok: false, powod: 'Plik jest za duży' };
+    tekst = fs.readFileSync(plik, 'utf8');
+  } catch (_) { return { ok: false, powod: 'Nie udało się odczytać pliku' }; }
+  if (!/<DT>\s*<A\s/i.test(tekst)) return { ok: false, powod: 'W tym pliku nie ma zakładek (oczekiwany plik HTML z zakładkami)' };
+  const d = parsujHtml(tekst);
+  if (!policz(d.pasek) && !policz(d.menu)) return { ok: false, powod: 'W tym pliku nie ma zakładek z adresami stron' };
+  return wstawDrzewo(d, 'Z pliku', true);
+}
+
+module.exports = { wykryj, importuj, eksportHtml, parsujHtml, importujZPliku };

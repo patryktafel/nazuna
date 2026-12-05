@@ -263,6 +263,26 @@ const handlers = {
   /* Przenoszenie zakladek z innych przegladarek (importzakladek.js) - kreator i Ustawienia. */
   'import.wykryj': () => importZakladek.wykryj(),
   'import.zakladki': (win, p) => { const r = importZakladek.importuj(String(p.id || '')); if (r.ok) W.broadcastAll('bookmarks:changed'); return r; },
+  /* Zakladki do pliku i z pliku (HTML zgodny z innymi przegladarkami).
+     Plik wybiera uzytkownik w oknie systemowym; strona nie podaje sciezki. */
+  'zakladki.eksport': async (win) => {
+    const { tekst, liczba } = importZakladek.eksportHtml();
+    if (!liczba) return { ok: false, powod: 'Nie ma jeszcze żadnych zakładek do zapisania' };
+    const d = new Date();
+    const nazwa = `zakladki-nazuna-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.html`;
+    const res = await dialog.showSaveDialog(win.win, { title: 'Zapisz zakładki do pliku', defaultPath: path.join(downloads.defaultDir(), nazwa), filters: [{ name: 'Plik z zakładkami', extensions: ['html'] }] });
+    if (res.canceled || !res.filePath) return { ok: false, anulowano: true };
+    try { require('fs').writeFileSync(res.filePath, tekst, 'utf8'); } catch (_) { return { ok: false, powod: 'Nie udało się zapisać pliku' }; }
+    return { ok: true, liczba, plik: path.basename(res.filePath) };
+  },
+  'zakladki.import': async (win) => {
+    if (win.isPrivate) return { ok: false, powod: 'Okno prywatne niczego nie zapisuje' };
+    const res = await dialog.showOpenDialog(win.win, { title: 'Wybierz plik z zakładkami', properties: ['openFile'], filters: [{ name: 'Plik z zakładkami', extensions: ['html', 'htm'] }] });
+    if (res.canceled || !res.filePaths || !res.filePaths[0]) return { ok: false, anulowano: true };
+    const r = importZakladek.importujZPliku(res.filePaths[0]);
+    if (r.ok) W.broadcastAll('bookmarks:changed');
+    return r;
+  },
   'bookmarks.addSeparator': (win, p) => { const r = data.addSeparator(p.parent); W.broadcastAll('bookmarks:changed'); return r; },
   'bookmarks.update': (win, p) => { const r = data.updateBookmark(p.id, p.patch); W.broadcastAll('bookmarks:changed'); return r; },
   'bookmarks.remove': (win, p) => { data.removeBookmark(p.id); W.broadcastAll('bookmarks:changed'); },
