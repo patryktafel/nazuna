@@ -17,6 +17,7 @@ const updater = require('./updater');
 const security = require('./security');
 const certyfikaty = require('./certyfikaty');
 const hasla = require('./hasla');
+const haslaStrony = require('./haslaStrony');
 const diagnostics = require('./diagnostics');
 const privacy = require('./privacy');
 const importZakladek = require('./importzakladek');
@@ -536,6 +537,17 @@ const handlers = {
   'hasla.usun': (win, p, sender) => (zUstawien(win, sender) ? hasla.usun(String(p.id || '')) : false),
   'hasla.usunWszystkie': (win, _p, sender) => (zUstawien(win, sender) ? hasla.usunWszystkie() : false),
 
+  /* Menedzer hasel na stronach (haslaStrony.js). Te cztery wiadomosci wysyla
+     skrypt wstepny z dowolnej strony i ramki, dlatego adres strony bierzemy z
+     ramki-nadawcy, a nie z tresci. Odpowiedzi przychodza z paska i z warstwy
+     powiadomien. */
+  'hasla.zgloszenie': (win, p, sender, ramka) => { haslaStrony.zgloszenie(win, p, sender, ramka); },
+  'hasla.pole': (win, p, sender, ramka) => { haslaStrony.pole(win, p, sender, ramka); },
+  'hasla.poleZamknij': (win) => { haslaStrony.poleZamknij(win); },
+  'hasla.sam': (win, p, sender, ramka) => haslaStrony.sam(win, p, sender, ramka),
+  'hasla.wybor': (win, p, sender) => { if (sender === win.shell) haslaStrony.wybor(win, p); },
+  'hasla.odpowiedz': (win, p, sender) => ((win.toastView && win.toastView.webContents === sender) ? haslaStrony.odpowiedz(win, p) : { ok: false }),
+
   /* ----------------------------------------------------------------- app */
   'app.state': (win) => win.state(),
   'app.suggest': (win, p) => suggest(p.query),
@@ -753,7 +765,7 @@ async function reloadExtensions() {
    po prawdziwej ramce nadawcy, ktorej strona nie podrobi. Pasek przegladarki
    (shell) przechodzi zawsze, a z dowolnej strony tylko srodkowy klik w link
    (patrz auxclick w preload/web.js). */
-const Z_KAZDEJ_STRONY = new Set(['link.middleClick']);
+const Z_KAZDEJ_STRONY = new Set(['link.middleClick', 'hasla.zgloszenie', 'hasla.pole', 'hasla.poleZamknij', 'hasla.sam']);
 /* Dostep do hasel: tylko glowna ramka strony nazuna://settings w zwyklym
    oknie. Ogolna kontrola nadawcy (nizej) przepuszcza tez pasek i pozostale
    strony nazuna://, a tu to za szeroko. */
@@ -783,7 +795,7 @@ function register() {
     // brak jakiegokolwiek okna znaczy, ze i tak nie ma gdzie pokazac wyniku.
     if (!win) return null;
     if (!nadawcaDozwolony(event, win, method)) return null;
-    return handler(win, payload || {}, event.sender);
+    return handler(win, payload || {}, event.sender, event.senderFrame);
   });
 
   ipcMain.on('nazuna:send', (event, method, payload) => {
@@ -793,7 +805,7 @@ function register() {
     try {
       // Handler moze byc async - jego odrzucona obietnica nie ma prawa
       // wywrocic procesu glownego jako nieobsluzony wyjatek.
-      const wynik = handler(win, payload || {}, event.sender);
+      const wynik = handler(win, payload || {}, event.sender, event.senderFrame);
       if (wynik && typeof wynik.catch === 'function') wynik.catch((err) => console.error(method, err && err.message));
     } catch (err) { console.error(method, err.message); }
   });

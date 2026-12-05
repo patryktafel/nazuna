@@ -154,8 +154,13 @@ function kartaHasel() {
         <div class="ctl"><button class="btn danger" id="haslaUsunWszystkie">Usuń wszystkie</button></div>
       </div>` : ''}`;
   }
+  const przelaczniki = haslaStan && haslaStan.dostepny ? `
+      ${toggleRow('hasloZapis', 'Proponuj zapisywanie haseł', 'Po zalogowaniu na stronie Nazuna zapyta w rogu okna, czy zapisać hasło. W oknie prywatnym nie pyta')}
+      ${toggleRow('hasloPodpowiedzi', 'Podpowiadaj zapisane hasła', 'Po kliknięciu w pole logowania pod polem pojawia się lista zapisanych kont dla tej strony. Dane trafiają na stronę dopiero po wybraniu konta')}
+      ${cfg.values.hasloPodpowiedzi !== false ? toggleRow('hasloWypelniajSam', 'Wypełniaj sam, bez pytania', 'Gdy dla strony jest zapisane jedno konto, login i hasło wpisują się od razu po otwarciu strony. Wygodniejsze, ale mniej bezpieczne: strona dostaje dane bez Twojego kliknięcia') : ''}` : '';
   return `<div class="card" id="kartaHasel">
       ${naglowek('lock', 'Hasła')}
+      ${przelaczniki}
       ${srodek}
       <div class="hint">Hasła są zapisane tylko na tym komputerze, zaszyfrowane, z kluczem pilnowanym przez system dla Twojego konta. Nazuna nie ma konta ani synchronizacji i nigdzie ich nie wysyła. Kto usiądzie przy odblokowanym komputerze, może je tutaj zobaczyć.</div>
     </div>`;
@@ -207,7 +212,8 @@ const NAZWY_ZGOD = {
   'idle-detection': 'Wykrywanie bezczynności', 'storage-access': 'Ciasteczka elementu osadzonego',
   'window-management': 'Układ monitorów', 'window-placement': 'Układ monitorów',
   fileSystem: 'Dostęp do pliku lub folderu', 'file-system': 'Dostęp do pliku lub folderu',
-  certyfikat: 'Otwieranie mimo błędu certyfikatu'
+  certyfikat: 'Otwieranie mimo błędu certyfikatu',
+  'zapis-hasla': 'Propozycja zapisania hasła'
 };
 function opisZgody(z) {
   let nazwa = NAZWY_ZGOD[z.rodzaj] || `Uprawnienie: ${z.rodzaj}`;

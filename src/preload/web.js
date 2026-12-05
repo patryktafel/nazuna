@@ -577,3 +577,163 @@ if (!internal) {
 })();`;
   try { webFrame.executeJavaScript(script).catch(() => {}); } catch (_) {}
 }
+
+/* ------------------------------------------------------------ menedzer hasel
+   Rozpoznawanie formularzy logowania na stronach (patrz main/haslaStrony.js).
+   Ten kod dziala w odizolowanym swiecie skryptu wstepnego: widzi dokument
+   strony, ale kod strony nie widzi jego zmiennych ani nie moze wywolac
+   ipcRenderer. Zasady:
+   - reagujemy tylko na prawdziwe dzialania uzytkownika (isTrusted), zeby
+     strona nie mogla sama "kliknac" w pole i wywolac podpowiedzi ani
+     podstawic falszywego logowania do zapisania;
+   - do procesu glownego nie wysylamy adresu strony: ustala go sam, po ramce;
+   - haslo przychodzi tu dopiero po wyborze uzytkownika i od razu trafia do
+     pola formularza. */
+try {
+  if (/^https?:$/i.test(String(location.protocol))) {
+    const wyslij = (metoda, dane) => { try { ipcRenderer.send('nazuna:send', metoda, dane || {}); } catch (_) {} };
+    const TYPY_TEKSTU = new Set(['text', 'email', 'tel', 'url', 'search']);
+    const widoczne = (el) => {
+      try {
+        if (!el || !el.isConnected || el.disabled || el.readOnly) return false;
+        const r = el.getBoundingClientRect();
+        if (r.width < 6 || r.height < 6) return false;
+        const s = getComputedStyle(el);
+        return s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.05;
+      } catch (_) { return false; }
+    };
+    const toHaslo = (el) => el instanceof HTMLInputElement && el.type === 'password';
+    const toTekst = (el) => el instanceof HTMLInputElement && TYPY_TEKSTU.has(el.type);
+    const zakres = (el) => (el && el.form) || document;
+    const haslaW = (z) => [...z.querySelectorAll('input[type="password"]')].filter(widoczne);
+    /* Pole loginu dla danego pola hasla: ostatnie widoczne pole tekstowe
+       stojace przed nim w tym samym formularzu. */
+    const loginDla = (z, haslo) => {
+      let wynik = null;
+      for (const k of z.querySelectorAll('input')) {
+        if (!toTekst(k) || !widoczne(k)) continue;
+        if (haslo && !(k.compareDocumentPosition(haslo) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+        wynik = k;
+      }
+      return wynik;
+    };
+    /* Czy pole tekstowe sluzy do wpisania loginu: oznaczone przez strone,
+       stojace w formularzu z haslem albo nazwane jak pole loginu (logowanie
+       w dwoch krokach, gdzie haslo jest dopiero na nastepnym ekranie). */
+    const toLogin = (el) => {
+      if (!toTekst(el)) return false;
+      if (/\busername\b/i.test(el.getAttribute('autocomplete') || '')) return true;
+      const z = zakres(el);
+      const h = haslaW(z);
+      if (h.length && loginDla(z, h[0]) === el) return true;
+      return /user|login|identifier/i.test(`${el.name || ''} ${el.id || ''}`);
+    };
+    /* Ustawia wartosc tak, zeby zauwazyly ja takze strony zbudowane na
+       bibliotekach, ktore same pilnuja zawartosci pol. */
+    const wpisz = (el, wartosc) => {
+      try {
+        const opis = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+        opis.set.call(el, wartosc);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      } catch (_) {}
+    };
+    const wypelnij = (cel, login, haslo) => {
+      let poleHasla = null, poleLoginu = null;
+      if (cel && cel.isConnected && toHaslo(cel)) { poleHasla = cel; poleLoginu = loginDla(zakres(cel), cel); }
+      else if (cel && cel.isConnected && toTekst(cel)) {
+        poleLoginu = cel;
+        poleHasla = haslaW(zakres(cel)).find((h) => cel.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING) || null;
+      } else {
+        poleHasla = haslaW(document)[0] || null;
+        poleLoginu = poleHasla ? loginDla(zakres(poleHasla), poleHasla) : null;
+      }
+      if (poleLoginu && login) wpisz(poleLoginu, login);
+      if (poleHasla) wpisz(poleHasla, haslo);
+      return !!(poleHasla || poleLoginu);
+    };
+
+    /* ---- podpowiedzi po kliknieciu w pole ---- */
+    let cel = null;          // pole, w ktore kliknieto
+    let listaOtwarta = false;
+    document.addEventListener('click', (e) => {
+      const el = e.target;
+      if (!e.isTrusted || !(el instanceof HTMLInputElement) || el.value !== '' || !widoczne(el)) return;
+      if (!toHaslo(el) && !toLogin(el)) return;
+      cel = el;
+      listaOtwarta = true;
+      let rect = null;
+      if (window === window.top) {
+        const r = el.getBoundingClientRect();
+        rect = { x: r.left, y: r.top, w: r.width, h: r.height };
+      }
+      wyslij('hasla.pole', { rect });
+    }, true);
+    const zamknijListe = () => { if (listaOtwarta) { listaOtwarta = false; wyslij('hasla.poleZamknij'); } };
+    document.addEventListener('input', (e) => { if (e.isTrusted) zamknijListe(); }, true);
+    document.addEventListener('keydown', (e) => { if (e.isTrusted && e.key !== 'Shift' && e.key !== 'Control' && e.key !== 'Alt') zamknijListe(); }, true);
+    window.addEventListener('scroll', zamknijListe, { capture: true, passive: true });
+
+    ipcRenderer.on('hasla:wypelnij', (_e, d) => {
+      listaOtwarta = false;
+      if (!d || d.adres !== location.origin || typeof d.haslo !== 'string') return;
+      wypelnij(cel, String(d.login || ''), d.haslo);
+      cel = null;
+    });
+
+    /* ---- wypelnianie bez pytania (opcja wylaczona domyslnie) ---- */
+    if (window === window.top) {
+      let proby = 0, gotowe = false;
+      const sprobuj = () => {
+        if (gotowe || proby++ > 3) return;
+        const h = haslaW(document)[0];
+        if (!h || h.value !== '') return;
+        ipcRenderer.invoke('nazuna:invoke', 'hasla.sam', {}).then((d) => {
+          if (gotowe || !d || d.adres !== location.origin || typeof d.haslo !== 'string') return;
+          const pole = haslaW(document)[0];
+          if (!pole || pole.value !== '') return;
+          const l = loginDla(zakres(pole), pole);
+          if (l && l.value !== '' && l.value !== d.login) return;   // ktos juz wpisal inny login
+          gotowe = wypelnij(pole, String(d.login || ''), d.haslo);
+        }).catch(() => {});
+      };
+      const start = () => { sprobuj(); setTimeout(sprobuj, 1500); setTimeout(sprobuj, 4000); };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+      else start();
+    }
+
+    /* ---- propozycja zapisania hasla po zalogowaniu ---- */
+    let ostatnieZgloszenie = '';
+    let ostatnieKiedy = 0;
+    const zglos = (z) => {
+      const pola = haslaW(z && z !== document ? z : document).filter((h) => h.value !== '');
+      if (!pola.length) return;
+      /* Jedno haslo: logowanie. Dwa takie same: rejestracja. Trzy (stare,
+         nowe, powtorzone): zmiana hasla, bierzemy nowe. */
+      let poleHasla = pola[0];
+      if (pola.length >= 3 && pola[pola.length - 1].value === pola[pola.length - 2].value) poleHasla = pola[pola.length - 1];
+      const poleLoginu = loginDla(zakres(poleHasla), pola[0]);
+      const login = poleLoginu ? poleLoginu.value : '';
+      const odcisk = `${login}\u0000${poleHasla.value}`;
+      const teraz = Date.now();
+      if (odcisk === ostatnieZgloszenie && teraz - ostatnieKiedy < 5000) return;
+      ostatnieZgloszenie = odcisk; ostatnieKiedy = teraz;
+      wyslij('hasla.zgloszenie', { login, haslo: poleHasla.value });
+    };
+    document.addEventListener('submit', (e) => { if (e.isTrusted && e.target instanceof HTMLFormElement) zglos(e.target); }, true);
+    /* Strony bez zwyklego formularza wysylaja logowanie same, po kliknieciu
+       przycisku albo Enterze w polu. */
+    document.addEventListener('click', (e) => {
+      if (!e.isTrusted) return;
+      const przycisk = e.target && e.target.closest ? e.target.closest('button, input[type="submit"], input[type="button"], [role="button"]') : null;
+      if (!przycisk) return;
+      // Male przyciski z sama ikona (np. "pokaz haslo") to nie wyslanie formularza.
+      const r = przycisk.getBoundingClientRect();
+      if (przycisk.type !== 'submit' && r.width < 56 && r.height < 56) return;
+      zglos(przycisk.form || document);
+    }, true);
+    document.addEventListener('keydown', (e) => {
+      if (e.isTrusted && e.key === 'Enter' && e.target instanceof HTMLInputElement && (toHaslo(e.target) || toTekst(e.target))) zglos(zakres(e.target));
+    }, true);
+  }
+} catch (_) {}

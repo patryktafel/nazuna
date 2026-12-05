@@ -27,6 +27,11 @@ const DEFAULT_SETTINGS = {
   // Strona z internetu musi dostac zgode, zanim polaczy sie z siecia lokalna
   // albo programem na tym komputerze (siecLokalna.js).
   ochronaSieciLokalnej: true,
+  // Menedzer hasel: propozycja zapisu po zalogowaniu, podpowiedzi pod polem
+  // logowania, wypelnianie bez pytania (domyslnie wylaczone).
+  hasloZapis: true,
+  hasloPodpowiedzi: true,
+  hasloWypelniajSam: false,
   hardwareAcceleration: true,
   // Domyslnie wylaczone: Chromium laduje slownik sprawdzania pisowni do
   // KAZDEJ karty osobno (to osobny, zywy proces), a bez jawnego ustawienia

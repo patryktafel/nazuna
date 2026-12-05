@@ -2024,6 +2024,30 @@ function protokolPrompt(payload) {
   });
 }
 
+/* Menedzer hasel: lista zapisanych loginow pod polem logowania na stronie.
+   Lista nie zabiera klawiatury (mozna dalej pisac w polu), a haslo nie
+   przechodzi przez pasek: odsylamy tylko identyfikator wybranej pozycji. */
+function hasloPodpowiedz(payload) {
+  const pozycje = payload.pozycje || [];
+  const node = panel(`<div class="menu haslo-lista">
+      <div class="haslo-lista-naglowek">${iconSvg('lock')}<span>Zapisane dla ${escapeHtml(payload.host || 'tej strony')}</span></div>
+      ${pozycje.map((p, i) => `<div class="menu-item" data-haslo="${i}">${iconSvg('user')}<span>${escapeHtml(p.login || 'bez loginu')}</span></div>`).join('')}
+      <div class="menu-sep"></div>
+      <div class="menu-item" data-haslo-ustawienia>${iconSvg('settings')}<span>Zarządzaj hasłami</span></div>
+    </div>`);
+  const k = payload.kotwica;
+  const kotwica = k ? { left: k.x, right: k.x + k.w, top: k.y, bottom: k.y + k.h } : el.omnibox.getBoundingClientRect();
+  node.style.minWidth = `${Math.max(240, Math.min(420, k ? k.w : 0))}px`;
+  openPanel('haslo-podpowiedz', node, kotwica, { align: 'left' });
+  // Wcisniecie przycisku myszy nie moze zabrac kursora z pola na stronie.
+  node.addEventListener('mousedown', (e) => e.preventDefault());
+  node.addEventListener('click', (e) => {
+    const poz = e.target.closest('[data-haslo]');
+    if (poz) { api.send('hasla.wybor', { klucz: payload.klucz, id: pozycje[Number(poz.dataset.haslo)].id }); closePopover(true); return; }
+    if (e.target.closest('[data-haslo-ustawienia]')) { closePopover(); api.send('tab.new', { url: 'nazuna://settings' }); }
+  });
+}
+
 function permissionPrompt(payload) {
   const labels = {
     media: ['Dostęp do kamery i mikrofonu', 'camera'],
@@ -2208,6 +2232,7 @@ api.on('popover:show', ({ name, payload }) => {
   else if (name === 'permission') permissionPrompt(payload);
   else if (name === 'wybor-konta') wyborKontaPrompt(payload);
   else if (name === 'protokol') protokolPrompt(payload);
+  else if (name === 'haslo-podpowiedz') hasloPodpowiedz(payload);
   else if (name === 'downloads') { api.invoke('downloads.list').then((l) => { downloadsCache = l; downloadsPanel(); }); }
   else if (name === 'ext-popup') { closePopover(true); document.body.classList.add('expanded'); }
 });

@@ -152,6 +152,15 @@ function lista() {
     .sort((a, b) => a.host.localeCompare(b.host) || a.login.localeCompare(b.login));
 }
 
+/** Wpisy dla jednej strony (dokladnie ten sam protokol, host i port), z haslami.
+    Tylko do uzytku w procesie glownym (haslaStrony.js). */
+function dlaStrony(adres) {
+  if (!otworz()) return [];
+  return wpisy.filter((w) => w.adres === adres)
+    .sort((a, b) => b.zmieniono - a.zmieniono)
+    .map((w) => ({ id: w.id, login: w.login, haslo: w.haslo }));
+}
+
 function znajdz(id) { return otworz() ? wpisy.find((w) => w.id === String(id)) : null; }
 
 /** Haslo jednego wpisu, na wyrazne zadanie uzytkownika. */
@@ -245,4 +254,4 @@ function domknij() {
   try { return magazyn ? magazyn.flush() : Promise.resolve(); } catch (_) { return Promise.resolve(); }
 }
 
-module.exports = { stan, lista, haslo, dodaj, zmien, usun, usunWszystkie, kopiuj, domknij, normalizujAdres };
+module.exports = { stan, lista, dlaStrony, haslo, dodaj, zmien, usun, usunWszystkie, kopiuj, domknij, normalizujAdres };

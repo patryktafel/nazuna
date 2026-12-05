@@ -1600,13 +1600,15 @@ class AppWindow {
 
   /* -------------------------------------------------------------- popovers */
 
-  openPopover(name, payload = {}) {
+  openPopover(name, payload = {}, opcje = {}) {
     // Inne okienko zastepuje pytanie o otwarcie aplikacji: to pytanie przepada.
     if (name !== 'protokol') this.anulujProtokol();
     this.popover = name;
     this.setExpanded(true);
     this.send('popover:show', { name, payload });
-    try { this.shell.focus(); } catch (_) {}
+    // bezFokusu: lista podpowiedzi hasel nie zabiera klawiatury stronie, zeby
+    // mozna bylo dalej pisac w polu, pod ktorym sie pokazala.
+    if (!opcje.bezFokusu) { try { this.shell.focus(); } catch (_) {} }
   }
 
   closePopover() {
@@ -2753,6 +2755,8 @@ try {
    gdy kilka okien ma otwarte "Nowa karta" naraz. */
 /* Kanaly, ktore pokazuja powiadomienie w rogu okna (patrz pokazToast). */
 const KANALY_POWIADOMIEN = new Set(['update:status', 'download-blocked', 'popup-blocked', 'toast:rozszerzenie']);
+// 'haslo:pytanie' (propozycja zapisania hasla) trafia tylko do warstwy powiadomien,
+// bezposrednio przez pokazToast - pasek nie dostaje loginu.
 
 const DO_WLASNYCH_KART = new Set([
   'settings:changed', 'skroty:zmiana', 'update:status', 'bookmarks:changed',

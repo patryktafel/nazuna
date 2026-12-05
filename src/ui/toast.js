@@ -113,6 +113,30 @@ api.on('popup-blocked', (d) => {
   samoZniknie = setTimeout(() => { if (slot.firstElementChild === node && !node.matches(':hover')) ukryj(); }, 8000);
 });
 
+/* Menedzer hasel: propozycja zapisania hasla po zalogowaniu (haslaStrony.js).
+   Samo haslo tu nie trafia; odpowiedz niesie tylko klucz pytania. */
+let hasloZniknie = null;
+api.on('haslo:pytanie', (d) => {
+  if (!d || !d.klucz) return;
+  const zmiana = d.rodzaj === 'zmiana';
+  const node = pokaz(`
+    <div class="row">${iconSvg('lock')}<div class="title">${zmiana ? 'Zaktualizować zapisane hasło?' : 'Zapisać hasło?'}</div>
+      <button class="dismiss" data-act="nie" title="Nie teraz">${iconSvg('x')}</button></div>
+    <div class="sub">${escapeHtml(d.host || '')}${d.login ? ` · ${escapeHtml(d.login)}` : ''}</div>
+    <div class="actions">
+      <button class="go" data-act="zapisz">${zmiana ? 'Zaktualizuj' : 'Zapisz'}</button>
+      <button data-act="nigdy">Nigdy dla tej strony</button>
+    </div>`, 'haslo');
+  const odpowiedz = (wybor) => { clearTimeout(hasloZniknie); api.invoke('hasla.odpowiedz', { klucz: d.klucz, wybor }).catch(() => {}); ukryj(); };
+  node.querySelector('[data-act="zapisz"]').addEventListener('click', () => odpowiedz('zapisz'));
+  node.querySelector('[data-act="nigdy"]').addEventListener('click', () => odpowiedz('nigdy'));
+  node.querySelector('[data-act="nie"]').addEventListener('click', () => odpowiedz('nie'));
+  // Bez reakcji przez pol minuty = "nie teraz"; nie chowamy, gdy kursor jest nad karta.
+  clearTimeout(hasloZniknie);
+  const sprawdz = () => { if (slot.firstElementChild !== node) return; if (node.matches(':hover')) { hasloZniknie = setTimeout(sprawdz, 5000); return; } odpowiedz('nie'); };
+  hasloZniknie = setTimeout(sprawdz, 30000);
+});
+
 /* Instalacja rozszerzenia przyciskiem na stronie sklepu Chrome (shell.js). */
 api.on('toast:rozszerzenie', (r) => {
   if (!r) return;
