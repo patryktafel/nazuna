@@ -26,6 +26,14 @@
 .ust-pole > span { display: block; margin-bottom: 5px; font-size: 12px; color: var(--text-dim); }
 .ust-pole .field { width: 100%; box-sizing: border-box; }
 .ust-okno-blad { min-height: 16px; font-size: 12px; color: var(--danger); }
+/* Wybor formatu pliku z haslami: dwie opcje z opisem. */
+.ust-okno-opcja.ust-wybor { align-items: flex-start; gap: 10px; padding: 8px 6px; cursor: pointer; }
+.ust-wybor input { margin-top: 3px; accent-color: var(--accent); }
+.ust-wybor span { display: flex; flex-direction: column; gap: 2px; }
+.ust-wybor b { color: var(--text); font-weight: 600; font-size: 13px; }
+.ust-wybor small { color: var(--text-dim); font-size: 12px; line-height: 1.5; }
+.ust-okno-haslo [data-czesc] { margin-top: 12px; }
+.ust-ostrzezenie { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 12.5px; line-height: 1.55; color: var(--text); background: color-mix(in srgb, var(--danger) 14%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); }
 .ust-okno-tlo { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; z-index: 40; }
 .ust-okno { background: var(--surface); border: 1px solid var(--border-strong); border-radius: 14px; box-shadow: var(--shadow-panel); width: 380px; padding: 20px; }
 .ust-okno-tytul { margin: 0 0 14px; font-size: 15px; }

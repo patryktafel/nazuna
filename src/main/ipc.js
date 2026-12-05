@@ -536,6 +536,52 @@ const handlers = {
   'hasla.zmien': (win, p, sender) => (zUstawien(win, sender) ? hasla.zmien(String(p.id || ''), { login: p.login, haslo: p.haslo }) : { ok: false }),
   'hasla.usun': (win, p, sender) => (zUstawien(win, sender) ? hasla.usun(String(p.id || '')) : false),
   'hasla.usunWszystkie': (win, _p, sender) => (zUstawien(win, sender) ? hasla.usunWszystkie() : false),
+  /* Hasla do pliku i z pliku. Plik wskazuje uzytkownik w oknie systemowym.
+     format 'nazuna' = plik zaszyfrowany haslem z p.haslo, 'csv' = bez szyfrowania. */
+  'hasla.eksport': async (win, p, sender) => {
+    if (!zUstawien(win, sender)) return { ok: false };
+    const csv = p.format === 'csv';
+    const wynik = csv ? hasla.eksportCsv() : hasla.eksportZaszyfrowany(p.haslo);
+    if (!wynik.ok) return { ok: false, powod: wynik.powod };
+    const d = new Date();
+    const dzien = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const res = await dialog.showSaveDialog(win.win, csv
+      ? { title: 'Zapisz hasła do pliku CSV', defaultPath: path.join(downloads.defaultDir(), `hasla-nazuna-${dzien}.csv`), filters: [{ name: 'CSV', extensions: ['csv'] }] }
+      : { title: 'Zapisz hasła do zaszyfrowanego pliku', defaultPath: path.join(downloads.defaultDir(), `hasla-nazuna-${dzien}.nazuna-hasla`), filters: [{ name: 'Zaszyfrowane hasła Nazuny', extensions: ['nazuna-hasla'] }] });
+    if (res.canceled || !res.filePath) return { ok: false, anulowano: true };
+    try { require('fs').writeFileSync(res.filePath, wynik.tekst, { encoding: 'utf8', mode: 0o600 }); } catch (_) { return { ok: false, powod: 'Nie udało się zapisać pliku.' }; }
+    return { ok: true, liczba: wynik.liczba, plik: path.basename(res.filePath) };
+  },
+  /* Wczytanie w dwoch krokach: wybor pliku, a dla pliku zaszyfrowanego osobno
+     haslo. Tresc pliku czeka w pamieci procesu glownego pod jednorazowym
+     kluczem; strona ustawien nie podaje sciezki ani tresci. */
+  'hasla.import': async (win, p, sender) => {
+    if (!zUstawien(win, sender)) return { ok: false };
+    let tekst;
+    const klucz = p && typeof p.klucz === 'string' ? p.klucz : '';
+    if (klucz) {
+      const czeka = importHaselCzeka.get(klucz);
+      if (!czeka || czeka.win !== win) return { ok: false, powod: 'Wybierz plik jeszcze raz.' };
+      tekst = czeka.tekst;
+    } else {
+      const res = await dialog.showOpenDialog(win.win, { title: 'Wybierz plik z hasłami', properties: ['openFile'], filters: [{ name: 'Pliki z hasłami', extensions: ['nazuna-hasla', 'csv'] }] });
+      if (res.canceled || !res.filePaths || !res.filePaths[0]) return { ok: false, anulowano: true };
+      try {
+        const fs = require('fs');
+        if (fs.statSync(res.filePaths[0]).size > 16 * 1024 * 1024) return { ok: false, powod: 'Plik jest za duży.' };
+        tekst = fs.readFileSync(res.filePaths[0], 'utf8');
+      } catch (_) { return { ok: false, powod: 'Nie udało się odczytać pliku.' }; }
+    }
+    const wynik = hasla.importuj(tekst, p && p.haslo);
+    if (wynik.potrzebneHaslo) {
+      const nowy = klucz || `imp|${Date.now()}|${Math.random().toString(36).slice(2)}`;
+      importHaselCzeka.clear();
+      importHaselCzeka.set(nowy, { win, tekst });
+      return { ok: false, potrzebneHaslo: true, klucz: nowy, powod: wynik.powod || '' };
+    }
+    importHaselCzeka.clear();
+    return wynik;
+  },
 
   /* Menedzer hasel na stronach (haslaStrony.js). Te cztery wiadomosci wysyla
      skrypt wstepny z dowolnej strony i ramki, dlatego adres strony bierzemy z
@@ -766,6 +812,9 @@ async function reloadExtensions() {
    (shell) przechodzi zawsze, a z dowolnej strony tylko srodkowy klik w link
    (patrz auxclick w preload/web.js). */
 const Z_KAZDEJ_STRONY = new Set(['link.middleClick', 'hasla.zgloszenie', 'hasla.pole', 'hasla.poleZamknij', 'hasla.sam']);
+// Tresc wybranego pliku z haslami czekajaca na haslo do pliku (patrz 'hasla.import').
+const importHaselCzeka = new Map();
+
 /* Dostep do hasel: tylko glowna ramka strony nazuna://settings w zwyklym
    oknie. Ogolna kontrola nadawcy (nizej) przepuszcza tez pasek i pozostale
    strony nazuna://, a tu to za szeroko. */

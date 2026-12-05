@@ -149,6 +149,10 @@ function kartaHasel() {
         </div>
       </div>
       ${wiersze ? `<div class="ust-zgody">${wiersze}</div>` : (haslaLista.length ? '<div class="row"><div class="body"><div class="sub">Nic nie pasuje do wyszukiwania</div></div></div>' : '')}
+      <div class="row">
+        <div class="body"><div class="title">Plik z hasłami</div><div class="sub">${esc(haslaPlikOpis || 'Przenieś hasła na inny komputer albo wczytaj je z Chrome, Edge lub Firefoksa (plik CSV)')}</div></div>
+        <div class="ctl"><button class="btn" id="haslaImport">Wczytaj z pliku</button>${haslaLista.length ? '<button class="btn" id="haslaEksport">Zapisz do pliku</button>' : ''}</div>
+      </div>
       ${haslaLista.length ? `<div class="row">
         <div class="body"><div class="title">Wszystkie hasła</div><div class="sub">Usuwa cały sejf z tego komputera</div></div>
         <div class="ctl"><button class="btn danger" id="haslaUsunWszystkie">Usuń wszystkie</button></div>
@@ -165,6 +169,96 @@ function kartaHasel() {
       <div class="hint">Hasła są zapisane tylko na tym komputerze, zaszyfrowane, z kluczem pilnowanym przez system dla Twojego konta. Nazuna nie ma konta ani synchronizacji i nigdzie ich nie wysyła. Kto usiądzie przy odblokowanym komputerze, może je tutaj zobaczyć.</div>
     </div>`;
 }
+let haslaPlikOpis = '';
+function opisImportuHasel(r) {
+  const czesci = [];
+  if (r.dodane) czesci.push(`dodano ${r.dodane}`);
+  if (r.zmienione) czesci.push(`zmieniono ${r.zmienione}`);
+  if (r.pominiete) czesci.push(`bez zmian ${r.pominiete}`);
+  if (r.odrzucone) czesci.push(`pominięto ${r.odrzucone} (bez adresu strony albo hasła)`);
+  return `Wczytano: ${czesci.join(', ') || 'nic nowego'}`;
+}
+/* Wczytanie pliku z haslami. Plik zaszyfrowany wymaga hasla: pytamy o nie w
+   okienku i ponawiamy, az sie zgodzi albo uzytkownik zrezygnuje. */
+async function wczytajPlikHasel() {
+  let r = await api.invoke('hasla.import', {}).catch(() => null);
+  while (r && r.potrzebneHaslo) {
+    const haslo = await oknoHaslaPliku(r.powod);
+    if (haslo === null) return;
+    r = await api.invoke('hasla.import', { klucz: r.klucz, haslo }).catch(() => null);
+  }
+  if (!r || r.anulowano) return;
+  haslaPlikOpis = r.ok ? opisImportuHasel(r) : (r.powod || 'Nie udało się wczytać pliku');
+  haslaPokazane.clear();
+  await wczytajHasla();
+  render();
+  toast(haslaPlikOpis);
+}
+function oknoHaslaPliku(blad) {
+  return new Promise((resolve) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'ust-okno-tlo';
+    wrap.innerHTML = `<form class="ust-okno ust-okno-haslo" autocomplete="off">
+      <h3 class="ust-okno-tytul">Hasło do pliku</h3>
+      <label class="ust-pole"><span>Ten plik jest zaszyfrowany. Podaj hasło, którym został zabezpieczony</span><input class="field" name="haslo" type="password" spellcheck="false" autocomplete="off"></label>
+      <div class="ust-okno-blad" role="alert">${esc(blad || '')}</div>
+      <div class="ust-okno-akcje"><button class="btn" type="button" data-cancel>Anuluj</button><button class="btn primary" type="submit">Wczytaj</button></div></form>`;
+    document.body.appendChild(wrap);
+    const form = wrap.querySelector('form');
+    const koniec = (v) => { wrap.remove(); resolve(v); };
+    form.elements.haslo.focus();
+    wrap.addEventListener('mousedown', (e) => { if (e.target === wrap) koniec(null); });
+    wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') koniec(null); });
+    form.querySelector('[data-cancel]').addEventListener('click', () => koniec(null));
+    form.addEventListener('submit', (e) => { e.preventDefault(); if (form.elements.haslo.value) koniec(form.elements.haslo.value); });
+  });
+}
+/* Zapis hasel do pliku: wybor miedzy plikiem zaszyfrowanym a zwyklym CSV. */
+function oknoEksportuHasel() {
+  const wrap = document.createElement('div');
+  wrap.className = 'ust-okno-tlo';
+  wrap.innerHTML = `<form class="ust-okno ust-okno-haslo" autocomplete="off">
+    <h3 class="ust-okno-tytul">Zapisz hasła do pliku</h3>
+    <label class="ust-okno-opcja ust-wybor"><input type="radio" name="format" value="nazuna" checked><span><b>Plik zaszyfrowany</b><small>Do przenoszenia haseł na inną Nazunę. Bez hasła do pliku nikt go nie odczyta</small></span></label>
+    <label class="ust-okno-opcja ust-wybor"><input type="radio" name="format" value="csv"><span><b>Plik CSV bez szyfrowania</b><small>Dla innych przeglądarek i menedżerów haseł. Hasła są w nim zapisane zwykłym tekstem</small></span></label>
+    <div data-czesc="nazuna">
+      <label class="ust-pole"><span>Hasło do pliku (co najmniej 8 znaków)</span><input class="field" name="h1" type="password" spellcheck="false" autocomplete="new-password"></label>
+      <label class="ust-pole"><span>Powtórz hasło</span><input class="field" name="h2" type="password" spellcheck="false" autocomplete="new-password"></label>
+    </div>
+    <div data-czesc="csv" hidden><p class="ust-ostrzezenie">Każdy, kto otworzy ten plik, zobaczy wszystkie hasła. Po wczytaniu go w innym programie usuń plik, także z Kosza.</p></div>
+    <div class="ust-okno-blad" role="alert"></div>
+    <div class="ust-okno-akcje"><button class="btn" type="button" data-cancel>Anuluj</button><button class="btn primary" type="submit">Zapisz</button></div></form>`;
+  document.body.appendChild(wrap);
+  const form = wrap.querySelector('form');
+  const blad = form.querySelector('.ust-okno-blad');
+  const przelacz = () => {
+    const f = form.elements.format.value;
+    form.querySelector('[data-czesc="nazuna"]').hidden = f !== 'nazuna';
+    form.querySelector('[data-czesc="csv"]').hidden = f !== 'csv';
+    blad.textContent = '';
+  };
+  form.querySelectorAll('input[name="format"]').forEach((r) => r.addEventListener('change', przelacz));
+  form.elements.h1.focus();
+  wrap.addEventListener('mousedown', (e) => { if (e.target === wrap) wrap.remove(); });
+  wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') wrap.remove(); });
+  form.querySelector('[data-cancel]').addEventListener('click', () => wrap.remove());
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const format = form.elements.format.value;
+    if (format === 'nazuna') {
+      if (form.elements.h1.value.length < 8) { blad.textContent = 'Hasło do pliku musi mieć co najmniej 8 znaków.'; return; }
+      if (form.elements.h1.value !== form.elements.h2.value) { blad.textContent = 'Hasła nie są takie same.'; return; }
+    }
+    const r = await api.invoke('hasla.eksport', { format, haslo: format === 'nazuna' ? form.elements.h1.value : undefined }).catch(() => null);
+    if (r && r.anulowano) return;
+    if (!r || !r.ok) { blad.textContent = (r && r.powod) || 'Nie udało się zapisać pliku.'; return; }
+    wrap.remove();
+    haslaPlikOpis = `Zapisano ${haslaSlownie(r.liczba)} w pliku ${r.plik}${format === 'csv' ? ' (bez szyfrowania)' : ''}`;
+    render();
+    toast(haslaPlikOpis);
+  });
+}
+
 /* Okienko dodawania albo zmiany wpisu. */
 function oknoHasla(wpis) {
   const wrap = document.createElement('div');
@@ -486,6 +580,10 @@ function render() {
     haslaSzukam = true;
     wczytajHasla().then(render);
   }
+  const hi = document.getElementById('haslaImport');
+  if (hi) hi.addEventListener('click', wczytajPlikHasel);
+  const he = document.getElementById('haslaEksport');
+  if (he) he.addEventListener('click', oknoEksportuHasel);
   const hd = document.getElementById('hasloDodaj');
   if (hd) hd.addEventListener('click', () => oknoHasla(null));
   const hf = document.getElementById('haslaFiltr');

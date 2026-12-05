@@ -249,9 +249,161 @@ function kopiuj(id) {
   return true;
 }
 
+/* ------------------------------------------------- przenoszenie hasel
+   Sejf jest przypisany do konta na tym komputerze, wiec na inny komputer
+   hasla przenosi sie plikiem. Dwa formaty:
+   - plik Nazuny zaszyfrowany haslem podanym przez uzytkownika (AES-256-GCM,
+     klucz z hasla przez scrypt). Do przenosin miedzy wlasnymi komputerami;
+   - CSV bez szyfrowania, w ukladzie kolumn Chrome (name, url, username,
+     password), ktory wczytuja tez inne przegladarki i menedzery hasel.
+   Wczytywanie rozumie oba formaty oraz CSV z Chrome, Edge i Firefoksa. */
+const FORMAT_PLIKU = 'nazuna-hasla';
+const SCRYPT = { N: 65536, r: 8, p: 1, maxmem: 160 * 1024 * 1024 };
+const MIN_HASLO_PLIKU = 8;
+const LIMIT_PLIKU = 16 * 1024 * 1024;
+
+function kluczZHasla(hasloPliku, sol, parametry) {
+  return crypto.scryptSync(Buffer.from(String(hasloPliku).normalize('NFKC'), 'utf8'), sol, 32, parametry);
+}
+
+/** Wszystkie wpisy jako tekst zaszyfrowanego pliku Nazuny. */
+function eksportZaszyfrowany(hasloPliku) {
+  if (!otworz()) return { ok: false, powod };
+  if (typeof hasloPliku !== 'string' || hasloPliku.length < MIN_HASLO_PLIKU) return { ok: false, powod: `Hasło do pliku musi mieć co najmniej ${MIN_HASLO_PLIKU} znaków.` };
+  if (!wpisy.length) return { ok: false, powod: 'Nie ma jeszcze żadnych haseł do zapisania.' };
+  const sol = crypto.randomBytes(16);
+  const iv = crypto.randomBytes(12);
+  const k = kluczZHasla(hasloPliku, sol, SCRYPT);
+  const szyfr = crypto.createCipheriv('aes-256-gcm', k, iv);
+  szyfr.setAAD(Buffer.from(`${FORMAT_PLIKU}|1`, 'utf8'));
+  const jawne = JSON.stringify(wpisy.map((w) => ({ a: w.adres, l: w.login, h: w.haslo, u: w.utworzono, z: w.zmieniono })));
+  const tresc = Buffer.concat([szyfr.update(jawne, 'utf8'), szyfr.final()]);
+  const plik = {
+    format: FORMAT_PLIKU, wersja: 1,
+    kdf: { alg: 'scrypt', N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p, sol: sol.toString('base64') },
+    iv: iv.toString('base64'), znacznik: szyfr.getAuthTag().toString('base64'), dane: tresc.toString('base64')
+  };
+  return { ok: true, tekst: JSON.stringify(plik), liczba: wpisy.length };
+}
+
+function poleCsv(v) {
+  const s = String(v == null ? '' : v);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** Wszystkie wpisy jako CSV bez szyfrowania (uklad kolumn Chrome). */
+function eksportCsv() {
+  if (!otworz()) return { ok: false, powod };
+  if (!wpisy.length) return { ok: false, powod: 'Nie ma jeszcze żadnych haseł do zapisania.' };
+  const linie = ['name,url,username,password'];
+  for (const w of wpisy) linie.push([hostZ(w.adres), `${w.adres}/`, w.login, w.haslo].map(poleCsv).join(','));
+  return { ok: true, tekst: `${linie.join('\r\n')}\r\n`, liczba: wpisy.length };
+}
+
+/* Czyta CSV z cudzyslowami i znakami nowej linii wewnatrz pol. */
+function czytajCsv(tekst) {
+  const wiersze = [];
+  let wiersz = [], pole = '', wCudzyslowie = false;
+  const t = String(tekst).replace(/^\uFEFF/, '');
+  for (let i = 0; i < t.length; i++) {
+    const z = t[i];
+    if (wCudzyslowie) {
+      if (z === '"') { if (t[i + 1] === '"') { pole += '"'; i++; } else wCudzyslowie = false; } else pole += z;
+    } else if (z === '"') wCudzyslowie = true;
+    else if (z === ',') { wiersz.push(pole); pole = ''; }
+    else if (z === '\n' || z === '\r') {
+      if (z === '\r' && t[i + 1] === '\n') i++;
+      wiersz.push(pole); pole = '';
+      if (wiersz.some((x) => x !== '')) wiersze.push(wiersz);
+      wiersz = [];
+    } else pole += z;
+  }
+  wiersz.push(pole);
+  if (wiersz.some((x) => x !== '')) wiersze.push(wiersz);
+  return wiersze;
+}
+
+/* Wpisy z CSV: kolumny rozpoznajemy po nazwach z naglowka (Chrome i Edge:
+   url, username, password; Firefox: url, username, password; inne menedzery
+   uzywaja podobnych nazw). */
+function wpisyZCsv(tekst) {
+  const wiersze = czytajCsv(tekst);
+  if (wiersze.length < 2) return null;
+  const naglowek = wiersze[0].map((n) => n.trim().toLowerCase());
+  const kolumna = (...nazwy) => naglowek.findIndex((n) => nazwy.includes(n));
+  const iUrl = kolumna('url', 'login_uri', 'website', 'uri', 'origin');
+  const iLogin = kolumna('username', 'login_username', 'login', 'user');
+  const iHaslo = kolumna('password', 'login_password');
+  if (iUrl < 0 || iHaslo < 0) return null;
+  return wiersze.slice(1).map((w) => ({ adres: w[iUrl] || '', login: iLogin >= 0 ? (w[iLogin] || '') : '', haslo: w[iHaslo] || '' }));
+}
+
+/** Rozpoznaje plik. Zwraca { rodzaj: 'nazuna' | 'csv' | null }. */
+function rodzajPliku(tekst) {
+  const t = String(tekst).replace(/^\uFEFF/, '').trimStart();
+  if (t.startsWith('{')) {
+    try { const j = JSON.parse(t); if (j && j.format === FORMAT_PLIKU) return 'nazuna'; } catch (_) {}
+    return null;
+  }
+  return wpisyZCsv(t) ? 'csv' : null;
+}
+
+function odszyfrujPlik(tekst, hasloPliku) {
+  const j = JSON.parse(String(tekst).replace(/^\uFEFF/, ''));
+  if (j.format !== FORMAT_PLIKU || j.wersja !== 1 || !j.kdf || j.kdf.alg !== 'scrypt') throw new Error('format');
+  // Parametry z pliku ograniczamy, zeby podstawiony plik nie zajal calej pamieci.
+  const N = Number(j.kdf.N), r = Number(j.kdf.r), p = Number(j.kdf.p);
+  if (![16384, 32768, 65536, 131072].includes(N) || r !== 8 || p !== 1) throw new Error('format');
+  const k = kluczZHasla(hasloPliku, Buffer.from(String(j.kdf.sol), 'base64'), { N, r, p, maxmem: 320 * 1024 * 1024 });
+  const szyfr = crypto.createDecipheriv('aes-256-gcm', k, Buffer.from(String(j.iv), 'base64'));
+  szyfr.setAAD(Buffer.from(`${FORMAT_PLIKU}|1`, 'utf8'));
+  szyfr.setAuthTag(Buffer.from(String(j.znacznik), 'base64'));
+  const jawne = Buffer.concat([szyfr.update(Buffer.from(String(j.dane), 'base64')), szyfr.final()]).toString('utf8');
+  return JSON.parse(jawne).map((o) => ({ adres: String(o.a || ''), login: String(o.l || ''), haslo: String(o.h || '') }));
+}
+
+/* Dolacza wpisy do sejfu: nowy adres i login to nowy wpis, ten sam adres i
+   login z innym haslem to zmiana hasla, identyczne sa pomijane. */
+function dolacz(lista) {
+  const licznik = { dodane: 0, zmienione: 0, pominiete: 0, odrzucone: 0 };
+  const teraz = Date.now();
+  for (const n of lista) {
+    const a = normalizujAdres(n.adres);
+    const l = typeof n.login === 'string' ? n.login.trim() : '';
+    if (!a || sprawdzPola(l, n.haslo)) { licznik.odrzucone++; continue; }
+    const jest = wpisy.find((w) => w.adres === a.adres && w.login === l);
+    if (jest) {
+      if (jest.haslo === n.haslo) { licznik.pominiete++; continue; }
+      jest.haslo = n.haslo; jest.zmieniono = teraz; licznik.zmienione++;
+    } else {
+      if (wpisy.length >= LIMIT_WPISOW) { licznik.odrzucone++; continue; }
+      wpisy.push({ id: crypto.randomBytes(9).toString('base64url'), adres: a.adres, login: l, haslo: n.haslo, utworzono: teraz, zmieniono: teraz });
+      licznik.dodane++;
+    }
+  }
+  if (licznik.dodane || licznik.zmienione) zapisz();
+  return licznik;
+}
+
+/** Wczytuje hasla z tekstu pliku. Dla pliku Nazuny potrzebne jest haslo pliku. */
+function importuj(tekst, hasloPliku) {
+  if (!otworz()) return { ok: false, powod };
+  if (typeof tekst !== 'string' || tekst.length > LIMIT_PLIKU) return { ok: false, powod: 'Plik jest za duży.' };
+  const rodzaj = rodzajPliku(tekst);
+  if (!rodzaj) return { ok: false, powod: 'To nie jest plik z hasłami, który Nazuna umie wczytać (plik Nazuny albo CSV z przeglądarki).' };
+  let lista;
+  if (rodzaj === 'nazuna') {
+    if (typeof hasloPliku !== 'string' || !hasloPliku) return { ok: false, potrzebneHaslo: true };
+    try { lista = odszyfrujPlik(tekst, hasloPliku); } catch (_) { return { ok: false, potrzebneHaslo: true, powod: 'Złe hasło do pliku albo plik jest uszkodzony.' }; }
+  } else {
+    lista = wpisyZCsv(tekst.replace(/^\uFEFF/, '').trimStart()) || [];
+  }
+  return { ok: true, rodzaj, ...dolacz(lista) };
+}
+
 /** Zapis oczekujacych zmian przed zamknieciem programu. */
 function domknij() {
   try { return magazyn ? magazyn.flush() : Promise.resolve(); } catch (_) { return Promise.resolve(); }
 }
 
-module.exports = { stan, lista, dlaStrony, haslo, dodaj, zmien, usun, usunWszystkie, kopiuj, domknij, normalizujAdres };
+module.exports = { eksportZaszyfrowany, eksportCsv, importuj, rodzajPliku, stan, lista, dlaStrony, haslo, dodaj, zmien, usun, usunWszystkie, kopiuj, domknij, normalizujAdres };
