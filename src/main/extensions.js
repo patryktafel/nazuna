@@ -196,7 +196,7 @@ function opisZManifestu(dir, manifest) {
     version: manifest.version,
     description: manifest.description && manifest.description.startsWith('__MSG_')
       ? localisedValue(dir, manifest, manifest.description) : (manifest.description || ''),
-    manifestVersion: manifest.manifest_version || 2
+    manifestVersion: Number(manifest.manifest_version) === 3 ? 3 : 2
   };
 }
 
@@ -419,6 +419,7 @@ function iconDataUrl(dir, manifest) {
     return score(a[0]) - score(b[0]);
   });
   for (const [, rel] of sources) {
+    if (typeof rel !== 'string' || !rel) continue;
     const file = path.join(dir, rel.replace(/^\/+/, ''));
     if (!fs.existsSync(file)) continue;
     const ext = path.extname(file).toLowerCase();
@@ -478,10 +479,28 @@ function stanNaZywo(record) {
   };
 }
 
+/* list() wola sie przy kazdym stanie okna (kilka-kilkadziesiat razy na
+   sekunde przy ladowaniu strony). Sprawdzenie folderu na dysku pamietamy wiec
+   przez chwile, zamiast pytac dysk za kazdym razem. */
+const folderJest = new Map();   // sciezka -> { jest, do }
+function istnieje(sciezka) {
+  const teraz = Date.now();
+  const w = folderJest.get(sciezka);
+  if (w && w.do > teraz) return w.jest;
+  const jest = fs.existsSync(sciezka);
+  if (folderJest.size > 200) folderJest.clear();
+  folderJest.set(sciezka, { jest, do: teraz + 3000 });
+  return jest;
+}
+
 function list() {
-  return data.extensionsStore.data.installed
-    .filter((e) => fs.existsSync(e.path))
-    .map(describe);
+  const wynik = [];
+  for (const e of data.extensionsStore.data.installed) {
+    if (!istnieje(e.path)) continue;
+    // Zepsuty manifest jednego rozszerzenia nie moze zatrzymac calego stanu okna.
+    try { wynik.push(describe(e)); } catch (err) { console.warn('[ext] opis', e.id, err.message); }
+  }
+  return wynik;
 }
 
 function records() { return data.extensionsStore.data.installed.filter((e) => fs.existsSync(e.path)); }
@@ -533,7 +552,7 @@ async function installFromFolder(dir) {
     name: manifest.name && manifest.name.startsWith('__MSG_') ? localisedName(dir, manifest) : manifest.name,
     version: manifest.version,
     description: manifest.description || '',
-    manifestVersion: manifest.manifest_version || 2,
+    manifestVersion: Number(manifest.manifest_version) === 3 ? 3 : 2,
     enabled: true,
     installedAt: Date.now(),
     path: dir,

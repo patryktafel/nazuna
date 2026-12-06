@@ -56,7 +56,7 @@ function render() {
           ${e.icon ? `<img class="ext-ikona" src="${esc(e.icon)}">`
             : `<div class="ext-ikona">${iconSvg('puzzle')}</div>`}
           <div class="body">
-            <div class="title">${esc(e.name)} <span class="tag">v${esc(e.version || '?')}</span> <span class="tag">MV${e.manifestVersion}</span></div>
+            <div class="title">${esc(e.name)} <span class="tag">v${esc(e.version || '?')}</span> <span class="tag">MV${esc(e.manifestVersion)}</span></div>
             <div class="sub">${esc(e.description || 'Bez opisu')}</div>
             ${opisDostepu(e)}
           </div>

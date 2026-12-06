@@ -42,7 +42,12 @@ function ukryj(animowane = true) {
   chowanie = setTimeout(() => { slot.innerHTML = ''; zglosRozmiar(); }, 320);
 }
 
+/* Powiadomienie, ktore czeka na odpowiedz (propozycja zapisu hasla): gdy
+   zastepuje je inne, proces glowny dostaje "nie teraz" - inaczej haslo
+   czekaloby w pamieci bez konca. */
+let poZastapieniu = null;
 function pokaz(html, klasa) {
+  if (poZastapieniu) { const f = poZastapieniu; poZastapieniu = null; try { f(); } catch (_) {} }
   ukryj(false);
   const node = document.createElement('div');
   node.className = klasa ? `update-toast ${klasa}` : 'update-toast';
@@ -59,6 +64,7 @@ const zamknij = `<button class="dismiss" data-act="close" title="Zamknij">${icon
 /* Pamietamy, ktora wersja zostala odrzucona (x), zeby ciche sprawdzanie w tle
    nie pokazywalo tego samego powiadomienia w kolko. */
 let odrzuconaWersja = null;
+let ukrytePobieranie = false;
 api.on('update:status', (stan) => {
   if (!stan) return;
   if (stan.status === 'dostepna') {
@@ -69,7 +75,7 @@ api.on('update:status', (stan) => {
       <div class="sub">Nazuna pobiera ją teraz sama, w tle.</div>`);
     node.querySelector('[data-act="odrzuc"]').addEventListener('click', () => { odrzuconaWersja = stan.wersja; ukryj(); });
   } else if (stan.status === 'pobieranie') {
-    if (odrzuconaWersja && odrzuconaWersja === stan.wersja) return;
+    if (ukrytePobieranie || (odrzuconaWersja && odrzuconaWersja === stan.wersja)) return;
     // Postep odswiezamy w miejscu, zeby karta nie migala przy kazdym procencie.
     const tytul = slot.querySelector('.update-toast[data-pobieranie] .title');
     if (tytul) { tytul.textContent = `Pobieranie aktualizacji... ${stan.procent ?? 0}%`; return; }
@@ -77,7 +83,10 @@ api.on('update:status', (stan) => {
       <div class="row">${iconSvg('download')}<div class="title">Pobieranie aktualizacji... ${stan.procent ?? 0}%</div>${zamknij}</div>
       <div class="sub">Nazuna zainstaluje ją sama, gdy pobieranie się skończy.</div>`);
     node.dataset.pobieranie = '1';
+    // Zamkniete krzyzykiem ma zostac zamkniete, a nie wracac przy nastepnym procencie.
+    node.querySelector('[data-act="close"]').addEventListener('click', () => { ukrytePobieranie = true; });
   } else if (stan.status === 'pobrana') {
+    ukrytePobieranie = false;
     const node = pokaz(`
       <div class="row">${iconSvg('download')}<div class="title">Wersja ${escapeHtml(stan.wersja || '')} jest gotowa do instalacji</div>${zamknij}</div>
       <div class="sub">Zainstaluje się przy najbliższym uruchomieniu programu, albo od razu, jeśli klikniesz niżej.</div>
@@ -110,7 +119,12 @@ api.on('popup-blocked', (d) => {
     <div class="actions"><button class="go" data-act="open">Otwórz mimo to</button></div>`);
   node.querySelector('[data-act="open"]').addEventListener('click', () => { api.send('toast.otworz', { url: d.url }); ukryj(); });
   clearTimeout(samoZniknie);
-  samoZniknie = setTimeout(() => { if (slot.firstElementChild === node && !node.matches(':hover')) ukryj(); }, 8000);
+  const zniknij = () => {
+    if (slot.firstElementChild !== node) return;
+    if (node.matches(':hover')) { samoZniknie = setTimeout(zniknij, 3000); return; }
+    ukryj();
+  };
+  samoZniknie = setTimeout(zniknij, 8000);
 });
 
 /* Menedzer hasel: propozycja zapisania hasla po zalogowaniu (haslaStrony.js).
@@ -127,7 +141,10 @@ api.on('haslo:pytanie', (d) => {
       <button class="go" data-act="zapisz">${zmiana ? 'Zaktualizuj' : 'Zapisz'}</button>
       <button data-act="nigdy">Nigdy dla tej strony</button>
     </div>`, 'haslo');
-  const odpowiedz = (wybor) => { clearTimeout(hasloZniknie); api.invoke('hasla.odpowiedz', { klucz: d.klucz, wybor }).catch(() => {}); ukryj(); };
+  let odpowiedziano = false;
+  const wyslij = (wybor) => { if (odpowiedziano) return; odpowiedziano = true; poZastapieniu = null; clearTimeout(hasloZniknie); api.invoke('hasla.odpowiedz', { klucz: d.klucz, wybor }).catch(() => {}); };
+  const odpowiedz = (wybor) => { wyslij(wybor); ukryj(); };
+  poZastapieniu = () => wyslij('nie');
   node.querySelector('[data-act="zapisz"]').addEventListener('click', () => odpowiedz('zapisz'));
   node.querySelector('[data-act="nigdy"]').addEventListener('click', () => odpowiedz('nigdy'));
   node.querySelector('[data-act="nie"]').addEventListener('click', () => odpowiedz('nie'));

@@ -1,5 +1,6 @@
 'use strict';
 const path = require('path');
+const os = require('os');
 const crypto = require('crypto');
 const { app, BaseWindow, WebContentsView, BrowserWindow, shell, screen, clipboard, nativeImage, nativeTheme, net, dialog } = require('electron');
 const { LAYOUT, PRELOAD_DIR, ASSETS_DIR, APP_NAME, rozstrzygnijMotyw, zrodloMotywuStron, TLA } = require('./constants');
@@ -59,6 +60,9 @@ function pageFlags(partition) {
    odswiezeniu paska, a data.isBookmarked liczy cala liste od nowa, wiec przy
    tysiacach zakladek przycinalo. Kasowane w broadcastAll('bookmarks:changed'). */
 let adresyMenuZakladek = null;
+/* Numer stanu zakladek. Pasek dostaje pelna liste tylko wtedy, gdy numer sie
+   zmienil od ostatniej wysylki do tego okna (patrz sync). */
+let wersjaZakladek = 1;
 function wMenuZakladek(url) {
   if (!adresyMenuZakladek) {
     adresyMenuZakladek = new Set(data.bookmarkList()
@@ -211,18 +215,24 @@ function hex([r, g, b]) {
    bo ta sama strona ma zawsze te sama favicone. */
 async function extractSiteAccent(faviconUrl, ses) {
   if (!/^https?:\/\//i.test(String(faviconUrl || ''))) return null;
-  let host;
-  try { host = new URL(faviconUrl).hostname; } catch (_) { return null; }
+  /* Kluczem jest adres ikony, nie jej serwer: wiele stron trzyma ikony na
+     jednym wspolnym serwerze i dostawaly wtedy kolor pierwszej z nich. */
+  const host = String(faviconUrl);
   if (siteAccentCache.has(host)) return siteAccentCache.get(host);
+  if (siteAccentCache.size > 400) siteAccentCache.clear();
   try {
     /* Przez sesje tej samej karty, nie przez domyslna. Inaczej ikona strony
        otwartej w oknie prywatnym szla przez zwykly profil, z jego
        ciasteczkami i pamiecia podreczna - zostawal wiec po niej slad. */
     const res = await (ses ? ses.fetch(faviconUrl, { redirect: 'follow' }) : net.fetch(faviconUrl, { redirect: 'follow' }));
-    if (!res.ok) { siteAccentCache.set(host, null); return null; }
+    // Blad serwera bywa chwilowy - nie zapamietywac go do konca pracy programu.
+    if (!res.ok) { if (res.status < 500) siteAccentCache.set(host, null); return null; }
     const buf = Buffer.from(await res.arrayBuffer());
-    const img = nativeImage.createFromBuffer(buf);
+    let img = nativeImage.createFromBuffer(buf);
     if (img.isEmpty()) { siteAccentCache.set(host, null); return null; }
+    // Do sredniego koloru wystarczy miniatura; duza ikona to setki tysiecy pikseli.
+    const rozmiar = img.getSize();
+    if (rozmiar.width > 48 || rozmiar.height > 48) img = img.resize({ width: 32, height: 32, quality: 'good' });
     const bitmap = img.toBitmap(); // BGRA na win32
     let rSum = 0, gSum = 0, bSum = 0, n = 0;
     for (let i = 0; i + 3 < bitmap.length; i += 4) {
@@ -247,7 +257,7 @@ async function extractSiteAccent(faviconUrl, ses) {
     siteAccentCache.set(host, accent);
     return accent;
   } catch (_) {
-    siteAccentCache.set(host, null);
+    // Brak sieci: bez zapamietywania, nastepna proba moze sie udac.
     return null;
   }
 }
@@ -632,7 +642,19 @@ class Tab {
       sync();
     });
     wc.on('media-started-playing', () => { this.audible = wc.isCurrentlyAudible(); this.hadAudio = true; sync(); });
-    wc.on('media-paused', () => { this.audible = false; sync(); });
+    // Pauza jednego elementu to jeszcze nie cisza: na stronie moze grac inny.
+    wc.on('media-paused', () => { this.audible = wc.isCurrentlyAudible(); sync(); });
+    /* Chromium sam mowi, kiedy karta naprawde zaczyna i przestaje grac. Zdarzenia
+       wyzej padaja, zanim dzwiek ruszy, wiec karta grajaca w tle zostawala z
+       widokiem 0x0 (patrz layout), a zapauzowana trzymala pelny widok. */
+    wc.on('audio-state-changed', (zdarzenie) => {
+      const gra = !!(zdarzenie && zdarzenie.audible);
+      if (gra === this.audible) return;
+      this.audible = gra;
+      if (gra) this.hadAudio = true;
+      try { this.owner.layout(); } catch (_) {}
+      sync();
+    });
     wc.on('found-in-page', (_e, result) => {
       this.findState = { matches: result.matches, active: result.activeMatchOrdinal };
       this.owner.send('find:result', this.findState);
@@ -705,6 +727,12 @@ class Tab {
 
     wc.on('did-create-window', (child) => {
       child.setMenuBarVisibility(false);
+      /* Sloiki ciasteczek licza "obce" wzgledem strony w oknie. Okienko nie
+         bylo nigdzie zapisane, wiec ciasteczka osadzonych w nim elementow
+         (platnosc 3DS, captcha) nie dostawaly sloika i Chromium je odrzucal. */
+      const idOkienka = child.webContents.id;
+      child.webContents.on('did-navigate', (_e, adres) => sessions.ustawDomeneKarty(idOkienka, adres));
+      child.webContents.once('destroyed', () => { adblock.forget(idOkienka); sessions.zapomnijKarte(idOkienka); });
       // Ta sama poprawka rozmiaru co przy zwyklym oknie (monitory.js).
       if (this._granicePopupu) { monitory.ustawGranice(child, this._granicePopupu); this._granicePopupu = null; }
       sledzAktywnosc(child.webContents);
@@ -752,7 +780,17 @@ class Tab {
         const typ = (res.headers.get('content-type') || 'image/x-icon').split(';')[0].trim();
         if (!/^image\//i.test(typ)) return;
         if (this.favicon !== adres) return;
-        this.faviconPrywatna = `data:${typ};base64,${buf.toString('base64')}`;
+        /* Ikona idzie do paska w kazdym stanie okna, wiec ma byc mala: miniatura
+           32 px zamiast calego pliku (bywa 100-250 KB na karte). */
+        let maly = null;
+        try {
+          const obraz = nativeImage.createFromBuffer(buf);
+          if (!obraz.isEmpty()) {
+            const r = obraz.getSize();
+            maly = (r.width > 32 || r.height > 32 ? obraz.resize({ width: 32, height: 32, quality: 'good' }) : obraz).toDataURL();
+          }
+        } catch (_) {}
+        this.faviconPrywatna = maly || `data:${typ};base64,${buf.toString('base64')}`;
         this.owner.scheduleSync();
       })
       .catch(() => {});
@@ -981,7 +1019,9 @@ class AppWindow {
           message: n === 1 ? 'Trwa pobieranie pliku. Zamknąć mimo to?' : `Trwa pobieranie plików (${n}). Zamknąć mimo to?`,
           detail: 'Niepobrane pliki zostaną przerwane.'
         }).then(({ response }) => {
-          if (response !== 0 || !this.win || this.win.isDestroyed()) return;
+          if (!this.win || this.win.isDestroyed()) return;
+          // "Anuluj" po zamknieciu ostatniej karty: okno nie moze zostac puste.
+          if (response !== 0) { if (!this.tabs.length) this.newTab({ url: NEW_TAB }); return; }
           this._pobraniaPotwierdzone = true;
           this.win.close();
         }).catch(() => {});
@@ -1023,6 +1063,8 @@ class AppWindow {
 
     windows.add(this);
 
+    // Swiezo wczytany pasek nie ma zadnej kopii: nastepny stan idzie w komplecie.
+    this.shell.on('did-finish-load', () => { this._pasekGotowy = true; this._zakladkiWyslane = null; this._rozszerzeniaWyslane = null; });
     this.shell.once('did-finish-load', () => {
       // Okno "puste" powstaje po to, zeby przyjac karte wyrwana z innego okna.
       // Nie tworzymy w nim nowej karty, bo za chwile dostanie gotowa.
@@ -1370,6 +1412,14 @@ class AppWindow {
     if (!tab) return;
     if (tab.sleeping) tab.wake();
     tab.lastActiveAt = Date.now();
+    if (this.findOpen && this.activeTabId !== id) {
+      // Pasek szukania znika przy zmianie karty - podswietlenia tez maja zniknac.
+      const poprzednia = this.activeTab();
+      if (poprzednia) {
+        poprzednia.findState = null;
+        try { if (poprzednia.wc && !poprzednia.wc.isDestroyed()) poprzednia.wc.stopFindInPage('clearSelection'); } catch (_) {}
+      }
+    }
     this.activeTabId = id;
     diagnostics.przelaczenieKarty(this, id);
     this.closePopover();
@@ -1384,8 +1434,10 @@ class AppWindow {
     const index = this.tabs.findIndex((t) => t.id === id);
     if (index < 0) return;
     const tab = this.tabs[index];
-    if (!this.isPrivate && tab.url && !/^nazuna:/.test(tab.url)) {
-      closedTabs.push({ url: tab.url, title: tab.title });
+    // displayUrl: karta ze strona bledu ma w url adres nazuna://error.
+    const zamykany = tab.displayUrl;
+    if (!this.isPrivate && zamykany && !/^nazuna:/.test(zamykany)) {
+      closedTabs.push({ url: zamykany, title: tab.title });
       if (closedTabs.length > 25) closedTabs.shift();
     }
     this.tabs.splice(index, 1);
@@ -1661,6 +1713,10 @@ class AppWindow {
         konta: konta.map((k) => ({ id: k.credentialId, nazwa: k.displayName || '', login: k.name || '' }))
       });
     });
+  }
+
+  anulujWyborKonta() {
+    for (const [k, r] of this._wyborKontaResolvers) { this._wyborKontaResolvers.delete(k); r(null); }
   }
 
   odpowiedzWyborKonta(key, id) {
@@ -2119,7 +2175,15 @@ class AppWindow {
       muted: active ? active.muted : false,
       siteAccent: active ? active.siteAccent : null,
       extensions: (!this.isPrivate && data.settings.get('extensionsEnabled', true)) ? extensions.list().filter((e) => e.enabled) : [],
-      settings: data.settings.data,
+      /* Tylko to, czego pasek uzywa. Caly obiekt ustawien niesie m.in. zapisana
+         sesje (adresy wszystkich kart) i lecial do paska przy kazdej zmianie. */
+      settings: {
+        accent: data.settings.get('accent'),
+        mglaKolory: data.settings.get('mglaKolory'),
+        wyglad: data.settings.get('wyglad'),
+        motywStron: data.settings.get('motywStron'),
+        siteAccentEnabled: data.settings.get('siteAccentEnabled')
+      },
       motyw: motywTeraz(),
       // Czy strony dostaja teraz ciemny tryb - ikona slonca/ksiezyca na pasku.
       ciemneStrony: (() => { try { return nativeTheme.shouldUseDarkColors; } catch (_) { return false; } })(),
@@ -2139,6 +2203,17 @@ class AppWindow {
   sync() {
     if (!this.win || this.win.isDestroyed()) return;
     const state = this.state();
+    /* Stan idzie do paska przy kazdej zmianie tytulu, ladowania czy licznika
+       blokad. Lista zakladek i rozszerzenia (z ikonami w base64) zmieniaja sie
+       rzadko, wiec wysylamy je tylko po zmianie - pasek trzyma ostatnia kopie.
+       'app.state' zawsze zwraca komplet. */
+    if (this._pasekGotowy) {
+      if (this._zakladkiWyslane === wersjaZakladek) delete state.bookmarks;
+      else this._zakladkiWyslane = wersjaZakladek;
+      const klucz = state.extensions.map((e) => `${e.id}|${e.version}|${e.title}|${e.hasPopup}|${e.popup}|${e.optionsPage}|${e.icon ? e.icon.length : 0}`).join(',');
+      if (this._rozszerzeniaWyslane === klucz) delete state.extensions;
+      else this._rozszerzeniaWyslane = klucz;
+    }
     this.send('state', state);
     const active = this.activeTab();
     try {
@@ -2155,6 +2230,9 @@ class AppWindow {
     clearTimeout(this._zapisGranic);
     clearTimeout(this._licznikTimer);
     if (this.toastView) { try { this.toastView.webContents.close(); } catch (_) {} this.toastView = null; }
+    // Widoki nie gina razem z oknem: bez tego pasek zamknietego okna zyl dalej w tle.
+    try { this.closeExtensionPopup(); } catch (_) {}
+    try { if (this.shell && !this.shell.isDestroyed()) this.shell.close(); } catch (_) {}
     for (const tab of this.tabs) tab.destroy();
     this.tabs = [];
     if (this._spareTab) { this._spareTab.destroy(); this._spareTab = null; }
@@ -2551,6 +2629,14 @@ const TAB_SLEEP_TIERS = [
    "pamieci pod dostatkiem" - bezpieczny domysl, bo wtedy dzialamy tak jak
    dotychczasowa, stala wersja usypiania. */
 function wolnaPamiecUlamek() {
+  /* Linux: pole "free" to tam pamiec calkiem nieuzywana, bez pamieci podrecznej
+     dysku, ktora system oddaje od reki - zwykle kilka procent calosci. Karty
+     zasypialy przez to po 3 minutach nawet na komputerze z mnostwem pamieci.
+     os.freemem() podaje tam pamiec faktycznie dostepna (MemAvailable). */
+  if (process.platform === 'linux') {
+    try { const calosc = os.totalmem(); if (calosc > 0) return os.freemem() / calosc; } catch (_) {}
+    return 1;
+  }
   try {
     const info = process.getSystemMemoryInfo();
     if (info && info.total > 0) return info.free / info.total;
@@ -2728,7 +2814,9 @@ function repaintTheme() {
   ustawMotywStron();
   for (const w of windows) {
     try { w.win.setBackgroundColor(tloOkna(w.isPrivate)); } catch (_) {}
-    for (const t of w.tabs) {
+    // Takze karta "na zapas": inaczej Ctrl+T pokazywal ja w starych kolorach.
+    for (const t of [...w.tabs, w._spareTab]) {
+      if (!t) continue;
       try { t.view.setBackgroundColor(pageBackground(t.url, w.isPrivate)); } catch (_) {}
     }
   }
@@ -2767,14 +2855,14 @@ const DO_WLASNYCH_KART = new Set([
 /* filtr (opcjonalny) wybiera okna, do ktorych wiadomosc ma trafic - np.
    pobranie z okna prywatnego nie ma sie pokazywac w zwyklych oknach. */
 function broadcastAll(channel, payload, filtr = null) {
-  if (channel === 'bookmarks:changed') adresyMenuZakladek = null;
+  if (channel === 'bookmarks:changed') { adresyMenuZakladek = null; wersjaZakladek++; }
   for (const w of windows) {
     if (filtr && !filtr(w)) continue;
     w.send(channel, payload);
     if (channel === 'bookmarks:changed' || channel === 'settings:changed') w.scheduleSync();
     if (!DO_WLASNYCH_KART.has(channel)) continue;
-    for (const t of w.tabs) {
-      if (!t.wc || t.wc.isDestroyed()) continue;
+    for (const t of [...w.tabs, w._spareTab]) {
+      if (!t || !t.wc || t.wc.isDestroyed()) continue;
       if (!/^nazuna:/i.test(String(t.url || ''))) continue;
       try { t.wc.send(channel, payload); } catch (_) {}
     }

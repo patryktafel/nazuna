@@ -1,8 +1,12 @@
 const page = document.getElementById('page');
 let items = [];
 let query = '';
+// Spis po id, budowany raz na rysowanie (szukanie folderu po calej liscie dla
+// kazdego wiersza zacinalo strone przy kilku tysiacach zakladek).
+let poId = new Map();
 
 function render() {
+  poId = new Map(items.map((x) => [x.id, x]));
   const filtered = items.filter((b) => !query
     || (b.title || '').toLowerCase().includes(query.toLowerCase())
     || (b.url || '').toLowerCase().includes(query.toLowerCase()));
@@ -26,7 +30,15 @@ function render() {
         // podpowiedz widac tylko w wygladzie Lawendowa mgla (styl w bookmarks.html)
         + `${query ? '<div class="empty-hint">Spróbuj innego słowa albo fragmentu adresu.</div>' : ''}</div>`);
 
-  document.getElementById('search').addEventListener('input', (e) => { query = e.target.value; render(); });
+  document.getElementById('search').addEventListener('input', (e) => {
+    query = e.target.value;
+    const kursor = e.target.selectionStart;
+    render();
+    // Rysowanie podmienia tez samo pole: bez tego po kazdej literze tracilo fokus.
+    const pole = document.getElementById('search');
+    pole.focus();
+    try { pole.setSelectionRange(kursor, kursor); } catch (_) {}
+  });
   // Zakladki do pliku i z pliku (HTML zgodny z innymi przegladarkami).
   const slownie = (n) => (n === 1 ? '1 zakładka' : `${n} ${n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'zakładki' : 'zakładek'}`);
   document.getElementById('zakladkiImport').addEventListener('click', async () => {
@@ -52,7 +64,7 @@ function miejsce(b) {
   for (let i = 0; i < 50 && p; i++) {
     if (p === 'bar') return 'bar';
     if (p === 'menu' || p === 'other') return 'menu';
-    const nad = items.find((x) => x.id === p);
+    const nad = poId.get(p);
     if (!nad) break;
     p = nad.parent;
   }
@@ -62,7 +74,7 @@ function miejsce(b) {
 function rowHtml(b) {
   const isFolder = b.type === 'folder';
   const doMenu = miejsce(b) === 'bar';
-  const folder = b.parent && !['bar', 'menu', 'other'].includes(b.parent) ? items.find((x) => x.id === b.parent) : null;
+  const folder = b.parent && !['bar', 'menu', 'other'].includes(b.parent) ? poId.get(b.parent) : null;
   return `<div class="list-item" draggable="true" data-id="${esc(b.id)}" data-url="${esc(b.url || '')}" data-type="${b.type}">
     ${isFolder ? iconSvg('folder') : favLitera(b.url)}
     <div class="main">

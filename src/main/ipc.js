@@ -63,7 +63,7 @@ function ownerOf(sender) {
   return null;
 }
 
-async function suggest(query) {
+async function suggest(query, win) {
   const q = String(query || '').trim();
   const results = [];
   if (!q) return results;
@@ -96,7 +96,11 @@ async function suggest(query) {
       try {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 1500);
-        const res = await net.fetch(engine.suggest.replace('%s', encodeURIComponent(q)), { signal: controller.signal });
+        /* Okno prywatne pyta przez wlasna sesje (tylko w pamieci). Przez sesje
+           domyslna tekst wpisywany w oknie prywatnym trafial do pamieci
+           podrecznej zwyklego profilu na dysku. Ciasteczek nie wysylamy nigdy. */
+        const pobierz = win && win.isPrivate && win.session ? win.session.fetch.bind(win.session) : net.fetch;
+        const res = await pobierz(engine.suggest.replace('%s', encodeURIComponent(q)), { signal: controller.signal, credentials: 'omit' });
         clearTimeout(timer);
         const text = await res.text();
         const parsed = JSON.parse(text);
@@ -248,7 +252,13 @@ const handlers = {
   'menu.close': (win) => { win.closePopover(); win.closeExtensionPopup(); },
   'ui.expand': (win) => win.setExpanded(true),
   'ui.collapse': (win) => { if (!win.popover) win.setExpanded(false); },
-  'ui.popover': (win, p) => { if (p.name !== 'protokol') win.anulujProtokol(); win.popover = p.name || null; win.setExpanded(!!p.name); },
+  'ui.popover': (win, p) => {
+    if (p.name !== 'protokol') win.anulujProtokol();
+    // Inny panel zastapil wybor konta klucza: logowanie nie moze czekac bez konca.
+    if (p.name !== 'wybor-konta') win.anulujWyborKonta();
+    win.popover = p.name || null;
+    win.setExpanded(!!p.name);
+  },
   // Esc w panelu otwartym z klawiatury: fokus wraca na przycisk paska, nie na strone.
   'ui.fokusPaska': (win) => { try { win.shell.focus(); } catch (_) {} },
   'menu.action': (win, p) => menuAction(win, p.id, p.value),
@@ -596,7 +606,7 @@ const handlers = {
 
   /* ----------------------------------------------------------------- app */
   'app.state': (win) => win.state(),
-  'app.suggest': (win, p) => suggest(p.query),
+  'app.suggest': (win, p) => suggest(p.query, win),
   'app.openExternal': (win, p) => { if (urls.bezpieczneZewnetrzne(p.url)) shell.openExternal(p.url); },
   'app.copy': (win, p) => clipboard.writeText(p.text || ''),
   'app.devtools': (win) => { const t = win.activeTab(); if (t) t.wc.toggleDevTools(); },

@@ -91,7 +91,13 @@ document.addEventListener('focusin', (e) => {
   if (!klawiatura && e.target.matches && e.target.matches('.tab, .bm, .menu-item, .bm-row')) e.target.blur();
 });
 
-function setIcon(node, name) { if (node) node.innerHTML = iconSvg(name); }
+/* Ikone podmieniamy tylko przy zmianie: stan przychodzi wiele razy na sekunde,
+   a kazde wstawienie nowego <svg> to praca dla ukladu strony. */
+function setIcon(node, name) {
+  if (!node || node.dataset.icon === name) return;
+  node.dataset.icon = name;
+  node.innerHTML = iconSvg(name);
+}
 
 setIcon($('#back'), 'back');
 setIcon($('#forward'), 'forward');
@@ -369,6 +375,7 @@ function hideTabTip() {
 function scheduleTabTip(node) {
   clearTimeout(tabTipTimer);
   tabTipTimer = setTimeout(() => {
+    if (!node.isConnected || node.classList.contains('tab-leave')) return;
     tabTipNode = node;
     const tip = ensureTabTip();
     fillTabTip(node);
@@ -388,10 +395,17 @@ el.tabs.addEventListener('wheel', (e) => {
   e.preventDefault();
 }, { passive: false });
 // Zmiana szerokosci okna zmienia, czy pelne karty sie mieszcza.
+let resizeCzeka = false;
 window.addEventListener('resize', () => {
-  if (state && Array.isArray(state.tabs)) renderTabs();
-  // Szerokosc decyduje tez o tym, co sie miesci na pasku (N51, N52).
-  if (state) { renderExtensions(); renderBookmarks(); }
+  // Raz na klatke: przeciaganie krawedzi okna sypie zdarzeniami szybciej niz ekran rysuje.
+  if (resizeCzeka) return;
+  resizeCzeka = true;
+  requestAnimationFrame(() => {
+    resizeCzeka = false;
+    if (state && Array.isArray(state.tabs)) renderTabs();
+    // Szerokosc decyduje tez o tym, co sie miesci na pasku (N51, N52).
+    if (state) { renderExtensions(); renderBookmarks(); }
+  });
 });
 
 /* Wspolne dla kart i paska zakladek: strzalki w poziomie, Home i End. */
@@ -456,7 +470,9 @@ function renderTabs() {
   // Karty w trakcie znikania (patrz wyzej) zostaja fizycznie w #tabs jeszcze
   // przez chwile - pomijamy je tutaj, zeby nie przesuwaly numeracji
   // prawdziwych, aktualnych kart przy wstawianiu/przestawianiu ponizej.
-  const zywe = () => [...el.tabs.children].filter((n) => n.classList.contains('tab') && !n.classList.contains('tab-leave'));
+  // Liczone raz i poprawiane przy wstawianiu: liczenie od nowa dla kazdej karty
+  // dawalo przy 80 kartach tysiace sprawdzen na kazdy stan.
+  const kids = [...el.tabs.children].filter((n) => n.classList.contains('tab') && !n.classList.contains('tab-leave'));
   state.tabs.forEach((tab, index) => {
     let node = tabNodes.get(tab.id);
     if (!node) {
@@ -493,8 +509,12 @@ function renderTabs() {
       wireTabDrag(node);
       tabNodes.set(tab.id, node);
     }
-    const kids = zywe();
-    if (kids[index] !== node) el.tabs.insertBefore(node, kids[index] || el.newtab);
+    if (kids[index] !== node) {
+      el.tabs.insertBefore(node, kids[index] || el.newtab);
+      const byl = kids.indexOf(node);
+      if (byl >= 0) kids.splice(byl, 1);
+      kids.splice(index, 0, node);
+    }
 
     node.classList.toggle('active', tab.active);
     // Tabem wchodzi sie na aktywna karte, po pozostalych chodzi sie strzalkami.
@@ -502,16 +522,28 @@ function renderTabs() {
     node.setAttribute('aria-selected', tab.active ? 'true' : 'false');
     const lead = node.querySelector('.lead');
     if (tab.loading) {
-      if (!lead.querySelector('.spinner')) lead.innerHTML = '<span class="spinner"></span>';
+      if (!lead.querySelector('.spinner')) { lead.dataset.fallback = ''; lead.innerHTML = '<span class="spinner"></span>'; }
+    } else if (tab.favicon && lead.dataset.zepsuta === tab.favicon) {
+      /* Ikona, ktora sie nie wczytala: zostaje kula. Bez tej pamieci kazdy
+         kolejny stan probowal pobrac ja od nowa (zadanie sieciowe i mrugniecie). */
+      if (lead.dataset.fallback !== 'zepsuta') { lead.dataset.fallback = 'zepsuta'; lead.innerHTML = iconSvg('globe', 'favicon'); }
     } else if (tab.favicon) {
       const img = lead.querySelector('img');
       if (!img || img.getAttribute('src') !== tab.favicon) {
+        const adres = tab.favicon;
         lead.dataset.fallback = '';
+        lead.dataset.zepsuta = '';
         lead.innerHTML = '';
         const pic = document.createElement('img');
         pic.className = 'favicon';
-        pic.src = tab.favicon;
-        pic.addEventListener('error', () => { pic.remove(); lead.innerHTML = iconSvg('globe', 'favicon'); });
+        pic.src = adres;
+        pic.addEventListener('error', () => {
+          if (!pic.isConnected) return;
+          pic.remove();
+          lead.dataset.zepsuta = adres;
+          lead.dataset.fallback = 'zepsuta';
+          lead.innerHTML = iconSvg('globe', 'favicon');
+        });
         lead.appendChild(pic);
       }
     } else {
@@ -646,11 +678,11 @@ function wireTabDrag(node) {
       node.classList.add('dragging');
       api.send('tab.dragStart', { id: ciagniete.id });
     }
-    // Nad paskiem zakladek pokazujemy, gdzie wyladuje zakladka.
-    pokazWskaznikZakladki(nadPaskiemZakladek(e.clientX, e.clientY));
     const teraz = Date.now();
     if (teraz - ostatniRuch >= 40) {          // nie zasypujemy procesu glownego
       ostatniRuch = teraz;
+      // Nad paskiem zakladek pokazujemy, gdzie wyladuje zakladka.
+      pokazWskaznikZakladki(nadPaskiemZakladek(e.clientX, e.clientY));
       api.send('tab.dragRuch', { id: ciagniete.id, x: e.screenX, y: e.screenY });
     }
   });
@@ -783,6 +815,22 @@ function odswiezWidokAdresu() {
   el.addressView.innerHTML = `<span>${escapeHtml(f.przed)}</span><span class="host">\u2066${escapeHtml(f.host)}\u2069</span><span class="reszta">${escapeHtml(f.reszta)}</span>`;
 }
 
+/* Liczba trwajacych pobran na przycisku. Osobno od renderToolbar, bo postep
+   pobierania przychodzi kilka razy na sekunde i nie ma po co rysowac wtedy
+   calego paska. */
+function odswiezPlakietkePobran() {
+  const active = downloadsCache.filter((d) => d.state === 'progressing' || d.state === 'paused' || d.state === 'interrupted').length;
+  const dl = $('#downloads');
+  let b = dl.querySelector('.badge');
+  if (!active) { if (b) b.remove(); return; }
+  if (!b) {
+    b = document.createElement('span');
+    b.className = 'badge';
+    dl.appendChild(b);
+  }
+  if (b.textContent !== String(active)) b.textContent = String(active);
+}
+
 function renderToolbar() {
   // Stan z procesu glownego moze dojsc pozniej niz np. lista pobran -
   // bez niego nie ma czego rysowac (wczesniej konczylo sie to bledem).
@@ -826,7 +874,7 @@ function renderToolbar() {
   prevBookmarkedTabId = state.activeTabId;
 
   const blocking = state.adblockEnabled && state.adblockSite;
-  el.shield.innerHTML = iconSvg(blocking ? 'shield' : 'shieldOff');
+  setIcon(el.shield, blocking ? 'shield' : 'shieldOff');
   el.shield.classList.toggle('active', blocking && state.blockedCount > 0);
 
   el.shield.title = blocking
@@ -843,20 +891,15 @@ function renderToolbar() {
 
   const zoom = Math.round((state.zoom || 1) * 100);
   el.zoomChip.hidden = zoom === 100;
-  el.zoomChip.innerHTML = `<span class="zoom-chip">${zoom}%</span>`;
+  if (el.zoomChip.dataset.zoom !== String(zoom)) {
+    el.zoomChip.dataset.zoom = String(zoom);
+    el.zoomChip.innerHTML = `<span class="zoom-chip">${zoom}%</span>`;
+  }
 
   el.privateBadge.hidden = !state.isPrivate;
   setIcon($('#max'), state.maximized ? 'restore' : 'maximize');
 
-  const active = downloadsCache.filter((d) => d.state === 'progressing' || d.state === 'paused').length;
-  const dl = $('#downloads');
-  dl.querySelector('.badge')?.remove();
-  if (active) {
-    const b = document.createElement('span');
-    b.className = 'badge';
-    b.textContent = String(active);
-    dl.appendChild(b);
-  }
+  odswiezPlakietkePobran();
   document.documentElement.dataset.accent = (state.settings && state.settings.accent) || 'violet';
   document.documentElement.dataset.motyw = state.motyw || 'ciemny';
   document.documentElement.dataset.mgla = (state.settings && state.settings.mglaKolory) || 'lawenda';
@@ -868,7 +911,7 @@ function renderToolbar() {
   {
     const b = $('#motywStron');
     const ikona = state.ciemneStrony ? 'moon' : 'sun';
-    if (b.dataset.icon !== ikona) { b.dataset.icon = ikona; setIcon(b, ikona); }
+    setIcon(b, ikona);
     const tryb = (state.settings && state.settings.motywStron) || 'system';
     const teraz = state.ciemneStrony ? 'ciemne' : 'jasne';
     b.title = `Strony: ${teraz}${tryb === 'system' ? (MAC ? ' (jak w macOS)' : (api && api.platform === 'win32' ? ' (jak w Windows)' : ' (jak w systemie)')) : ''} · kliknij, aby ${state.ciemneStrony ? 'jasne' : 'ciemne'}`;
@@ -1002,7 +1045,8 @@ function renderExtensions() {
   if (!el.toolbar.clientWidth) return;
   const list = state.extensions || [];
   const ile = ileRozszerzenNaPasku(list.length);
-  const uklad = `${list.map((e) => e.id).join(',')}|${ile}`;
+  // Po aktualizacji rozszerzenia zmienia sie ikona, tytul albo okienko - nie samo id.
+  const uklad = `${list.map((e) => `${e.id}:${e.version}:${e.title}:${e.hasPopup}:${e.optionsPage}:${e.icon ? e.icon.length : 0}`).join(',')}|${ile}`;
   if (el.extSlot.dataset.uklad === uklad) return;
   el.extSlot.dataset.uklad = uklad;
   el.extSlot.innerHTML = '';
@@ -1392,13 +1436,18 @@ el.address.addEventListener('focus', () => {
 });
 el.address.addEventListener('blur', () => {
   el.omnibox.classList.remove('focused');
-  addressDirty = false;
+  /* Gdy fokus traci cale okno (Alt+Tab), pole dalej jest aktywnym elementem.
+     Wpisany tekst ma wtedy zostac "wpisany" - inaczej po powrocie zaznaczal
+     sie w calosci i nastepna litera go kasowala. */
+  if (document.activeElement !== el.address) addressDirty = false;
   odswiezWidokAdresu();
   if (popover && popover.name === 'omni') setTimeout(() => { if (popover && popover.name === 'omni') closePopover(); }, 120);
 });
 let suggestTimer = null;
 el.address.addEventListener('input', (e) => {
   addressDirty = true;
+  // Podswietlona podpowiedz dotyczyla poprzedniego tekstu: Enter ma isc za tym, co wpisano.
+  omniIndex = -1;
   odswiezWidokAdresu();
   clearTimeout(suggestTimer);
   const value = el.address.value;
@@ -1915,20 +1964,22 @@ function downloadRow(d) {
     : d.state === 'progressing'
       ? `${bytes(d.received)} z ${d.total ? bytes(d.total) : '?'}${d.speed ? ` - ${bytes(d.speed)}/s` : ''}`
       : d.state === 'paused' ? 'Wstrzymane'
-        : d.state === 'cancelled' ? 'Anulowane' : 'Nie udało się pobrać';
+        : d.state === 'interrupted' ? 'Przerwane'
+          : d.state === 'cancelled' ? 'Anulowane' : 'Nie udało się pobrać';
+  const stoi = d.state === 'paused' || d.state === 'interrupted';
   return `<div class="dl-item">
     <div class="dl-icon">${iconSvg(done ? 'file' : 'download')}</div>
     <div class="dl-body">
       <div class="dl-name" title="${escapeHtml(d.filename)}">${escapeHtml(d.filename)}</div>
       <div class="dl-meta">${escapeHtml(meta)}</div>
-      ${!done && (d.state === 'progressing' || d.state === 'paused') ? `<div class="dl-bar"><i style="width:${pct}%"></i></div>` : ''}
+      ${!done && (d.state === 'progressing' || stoi) ? `<div class="dl-bar"><i style="width:${pct}%"></i></div>` : ''}
     </div>
     <div class="dl-actions">
       ${done ? `<button class="omni-btn" data-act="open" data-dl="${d.id}" title="Otwórz">${iconSvg('external')}</button>
                 <button class="omni-btn" data-act="folder" data-dl="${d.id}" title="Pokaż w folderze">${iconSvg('folder')}</button>` : ''}
       ${d.state === 'progressing' ? `<button class="omni-btn" data-act="pause" data-dl="${d.id}" title="Wstrzymaj">${iconSvg('pause')}</button>` : ''}
-      ${d.state === 'paused' ? `<button class="omni-btn" data-act="resume" data-dl="${d.id}" title="Wznów">${iconSvg('play')}</button>` : ''}
-      ${(d.state === 'progressing' || d.state === 'paused') ? `<button class="omni-btn" data-act="cancel" data-dl="${d.id}" title="Anuluj">${iconSvg('x')}</button>` : ''}
+      ${stoi ? `<button class="omni-btn" data-act="resume" data-dl="${d.id}" title="Wznów">${iconSvg('play')}</button>` : ''}
+      ${(d.state === 'progressing' || stoi) ? `<button class="omni-btn" data-act="cancel" data-dl="${d.id}" title="Anuluj">${iconSvg('x')}</button>` : ''}
       ${done || d.state === 'cancelled' || d.state === 'failed' ? `<button class="omni-btn" data-act="remove" data-dl="${d.id}" title="Usuń z listy">${iconSvg('trash')}</button>` : ''}
     </div>
   </div>`;
@@ -2192,6 +2243,11 @@ window.addEventListener('contextmenu', (e) => {
 });
 
 api.on('state', (next) => {
+  // Zakladki i rozszerzenia przychodza tylko po zmianie (patrz sync w window.js).
+  if (state) {
+    if (next.bookmarks === undefined) next.bookmarks = state.bookmarks;
+    if (next.extensions === undefined) next.extensions = state.extensions;
+  }
   state = next;
   syncLayer(next);
   renderTabs();
@@ -2308,7 +2364,7 @@ function upsertDownload(d) {
   const i = downloadsCache.findIndex((x) => x.id === d.id);
   if (i >= 0) downloadsCache[i] = d; else downloadsCache.unshift(d);
   if (popover && popover.name === 'downloads') refreshDownloadsPanel(popover.el);
-  renderToolbar();
+  odswiezPlakietkePobran();
 }
 
 let flashTimer = null;

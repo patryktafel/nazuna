@@ -5,6 +5,7 @@ function stateLabel(d) {
   if (d.state === 'completed') return bytes(d.total);
   if (d.state === 'progressing') return `${bytes(d.received)} z ${d.total ? bytes(d.total) : '?'}${d.speed ? ` - ${bytes(d.speed)}/s` : ''}`;
   if (d.state === 'paused') return 'Wstrzymane';
+  if (d.state === 'interrupted') return 'Przerwane';
   if (d.state === 'cancelled') return 'Anulowane';
   return 'Nie udało się pobrać';
 }
@@ -13,7 +14,8 @@ function render() {
   page.innerHTML = head('Pobrane', 'download', `<button class="btn" id="dir">Zmień folder</button><button class="btn danger" id="clear">Wyczyść listę</button>`) +
     (items.length ? `<div class="card">${items.map((d) => {
       const pct = d.total ? Math.min(100, Math.round((d.received / d.total) * 100)) : 0;
-      const running = d.state === 'progressing' || d.state === 'paused';
+      const stoi = d.state === 'paused' || d.state === 'interrupted';
+      const running = d.state === 'progressing' || stoi;
       // data-stan i klasy dl-icon/dl-bar tylko do wygladu (styl w downloads.html).
       return `<div class="list-item" data-row="${d.id}" data-stan="${esc(d.state)}">
         <div class="dl-icon">${iconSvg(d.state === 'completed' ? 'file' : 'download')}</div>
@@ -27,7 +29,7 @@ function render() {
           ${d.state === 'completed' ? `<button class="iconbtn" data-act="open" data-id="${d.id}" title="Otwórz">${iconSvg('external')}</button>
             <button class="iconbtn" data-act="folder" data-id="${d.id}" title="Pokaż w folderze">${iconSvg('folder')}</button>` : ''}
           ${d.state === 'progressing' ? `<button class="iconbtn" data-act="pause" data-id="${d.id}" title="Wstrzymaj">${iconSvg('pause')}</button>` : ''}
-          ${d.state === 'paused' ? `<button class="iconbtn" data-act="resume" data-id="${d.id}" title="Wznów">${iconSvg('play')}</button>` : ''}
+          ${stoi ? `<button class="iconbtn" data-act="resume" data-id="${d.id}" title="Wznów">${iconSvg('play')}</button>` : ''}
           ${running ? `<button class="iconbtn" data-act="cancel" data-id="${d.id}" title="Anuluj">${iconSvg('x')}</button>` : ''}
           <button class="iconbtn danger" data-act="remove" data-id="${d.id}" title="Usuń z listy">${iconSvg('trash')}</button>
         </div>
