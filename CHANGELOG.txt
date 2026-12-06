@@ -1,6 +1,57 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.126 - 6 grudnia 2026
+------------------------
+
+Przeglad kodu: szybszy start, lzejszy pasek, poprawki bledow
+
+- Szybszy start: okno pokazuje sie od razu, a sprawdzenie aktualizacji idzie
+  w tle (wczesniej kazde uruchomienie czekalo na odpowiedz serwera 1-2
+  sekundy). Nowa wersja pobiera sie w tle i instaluje przy nastepnym
+  uruchomieniu, przed pokazaniem okna. Dotyczy Windows.
+- Lzejszy pasek: lista zakladek, ustawienia i rozszerzenia nie sa juz
+  wysylane do paska przy kazdej zmianie tytulu czy stanu ladowania, tylko
+  po zmianie. Pasek nie podmienia ikon bez potrzeby, nie pobiera w kolko
+  ikony strony, ktora sie nie wczytala, i zmiane rozmiaru okna obsluguje
+  raz na klatke.
+- Tryb Agresywny blokera nie wylacza juz podgladu PDF, tekstu i JSON ani
+  osobnych ciasteczek dla osadzonych elementow. Wczesniej po wlaczeniu
+  tego trybu obie rzeczy przestawaly dzialac do ponownego uruchomienia.
+- Dane: po uszkodzeniu pliku (zakladki, ustawienia, hasla, rozszerzenia)
+  dane odzyskane z kopii od razu wracaja na dysk. Chwilowo zajety plik nie
+  jest juz brany za uszkodzony, a nieudany zapis jest ponawiany.
+- Okno prywatne: podpowiedzi wyszukiwania w pasku adresu ida przez sesje
+  prywatna, bez ciasteczek.
+- Pobieranie: przerwane pobieranie mozna wznowic (pasek i strona Pobrane).
+  Lista pobranych nie zapisuje sie na dysk przy kazdym postepie. Skracana
+  nazwa pliku zachowuje rozszerzenie.
+- Karty: dzwiek w karcie w tle wykrywany pewniej (karta grajaca w tle nie
+  traci odtwarzacza), zamknieta karta ze strona bledu wraca po "Otworz
+  zamknieta karte", podswietlenia szukania znikaja przy zmianie karty,
+  karta przygotowana na zapas dostaje zmiane wygladu.
+- Zakladki: pole szukania na stronie zakladek nie traci kursora po kazdej
+  literze. Szybsze dzialanie przy kilku tysiacach zakladek (import, strona
+  zakladek).
+- Logowanie kluczem dostepu: zamkniecie okienka wyboru konta innym panelem
+  nie zawiesza logowania; cicha prosba o klucz konczy sie, gdy strona ja
+  przerwie. Okienka logowania dostaja osobne ciasteczka dla osadzonych
+  elementow (platnosci, captcha).
+- Powiadomienia: zamkniete powiadomienie o pobieraniu aktualizacji nie
+  wraca przy kazdym procencie. Propozycja zapisu hasla przykryta innym
+  powiadomieniem nie zostaje bez odpowiedzi.
+- Bezpieczenstwo: kropka na koncu nazwy strony nie omija listy zlosliwych
+  domen. Ochrona sieci lokalnej rozpoznaje strone takze w okienku bez
+  wlasnego adresu. Odcisk przegladarki jest liczony od strony na gorze
+  karty, wiec ten sam osadzony element nie dostaje tego samego odcisku na
+  roznych stronach. Plik z haslami do wczytania ma sprawdzana dlugosc
+  znacznika.
+- Linux: karty w tle nie zasypiaja juz przedwczesnie (liczona jest pamiec
+  faktycznie dostepna). Strony widza karte graficzna opisana tak jak w
+  Chrome dla Linux.
+- Budowanie wydan: sprawdzana zgodnosc znacznika z numerem wersji, obecnosc
+  certyfikatu i list blokera.
+
 0.1.125 - 5 grudnia 2026
 ------------------------
 
