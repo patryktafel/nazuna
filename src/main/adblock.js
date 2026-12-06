@@ -247,6 +247,22 @@ async function applyCosmetics(wc, url) {
 
 /* ----------------------------------------------------------------- sesje */
 
+/* Tryb Agresywny: biblioteka zaklada na sesji wlasny nasluch odpowiedzi
+   serwera i przy wylaczaniu zdejmuje wszystkie. session.js zaklada wtedy swoj
+   od nowa (poZmianie) i sam pyta bloker o naglowki CSP (odbiorBlokera). */
+let poZmianie = null;
+function poZmianieNasluchow(fn) { poZmianie = fn; }
+function przywrocNasluch(session) {
+  if (!poZmianie) return;
+  try { poZmianie(session); } catch (err) { console.warn('[adblock] nasluch sesji', err.message); }
+}
+/* true = bloker odpowie przez callback (zawsze dokladnie raz). */
+function odbiorBlokera(session, details, callback) {
+  if (!blocker || !ghosterySessions.has(session)) return false;
+  blocker.onHeadersReceived(details, callback);
+  return true;
+}
+
 function enableFor(session) {
   if (!blocker) return;
   const current = mode();
@@ -260,8 +276,10 @@ function enableFor(session) {
       if (ghosterySessions.size) for (const channel of COSMETIC_CHANNELS) ipcMain.removeHandler(channel);
       blocker.enableBlockingInSession(session);
       ghosterySessions.add(session);
+      przywrocNasluch(session);
     } catch (err) {
       console.warn('[adblock] tryb agresywny', err.message);
+      przywrocNasluch(session);
       attachNetworkFilter(session);
       managedSessions.add(session);
     }
@@ -272,6 +290,7 @@ function enableFor(session) {
   if (ghosterySessions.has(session)) {
     try { blocker.disableBlockingInSession(session); } catch (_) {}
     ghosterySessions.delete(session);
+    przywrocNasluch(session);
   }
   attachNetworkFilter(session);
   managedSessions.add(session);
@@ -281,6 +300,7 @@ function disableFor(session) {
   if (ghosterySessions.has(session)) {
     try { blocker.disableBlockingInSession(session); } catch (_) {}
     ghosterySessions.delete(session);
+    przywrocNasluch(session);
   }
   if (managedSessions.has(session)) {
     detachNetworkFilter(session);
@@ -326,5 +346,6 @@ function status() {
 module.exports = {
   load, enableFor, disableFor, setGlobal, setMode, setSiteEnabled, applyCosmetics,
   refresh, status, resetCount, getCount, onCountChanged, setDocumentHost, forget,
+  poZmianieNasluchow, odbiorBlokera,
   get ready() { return ready; }
 };

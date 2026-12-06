@@ -143,6 +143,7 @@ if (!internal) {
   const script = `(() => {
   const BEZ_KLUCZY = ${JSON.stringify(bezKluczy)};
   const FP_SEED = ${JSON.stringify(fpSeed)};
+  const NA_LINUX = ${process.platform === 'linux'};
   const ZNACZNIK_CIASTECZEK = ${JSON.stringify(znacznikCiasteczek)};
   const CHROME = 'Google Chrome';
   const MAJOR = '${MAJOR}';
@@ -286,7 +287,15 @@ if (!internal) {
         'The operation either timed out or was not allowed.', 'NotAllowedError'));
       // Przy trybie warunkowym prawdziwa przegladarka bez kluczy po prostu
       // milczy, wiec i my milczymy. Odrzucenie zapalaloby stronie blad.
-      const milczenie = () => new Promise(() => {});
+      /* Milczy, dopoki strona sama nie przerwie prosby (AbortController). Strony
+         przerywaja cicha prosbe przed pokazaniem zwyklego logowania kluczem i
+         czekaja na jej odrzucenie - bez tego przycisk nic nie robil. */
+      const milczenie = (opcje) => new Promise((_, odrzuc) => {
+        const s = opcje && opcje.signal;
+        if (!s || typeof s.addEventListener !== 'function') return;
+        const przerwij = () => odrzuc(s.reason || new DOMException('The operation was aborted.', 'AbortError'));
+        if (s.aborted) przerwij(); else s.addEventListener('abort', przerwij, { once: true });
+      });
       Object.defineProperty(proto, 'get', {
         configurable: true, writable: true,
         value: function get(options) {
@@ -297,7 +306,7 @@ if (!internal) {
               // wtedy gaslo tez autouzupelnianie zwyklych zapisanych hasel,
               // ktore nie ma nic wspolnego z WebAuthn.
               if (options.password) return oGet.call(this, options);
-              return milczenie();
+              return milczenie(options);
             }
             return anulowane();
           }
@@ -344,7 +353,12 @@ if (!internal) {
           if (options && options.publicKey && options.mediation === 'conditional') {
             // Polaczona prosba z haslami - hasla dalej musza dzialac, klucz nie.
             if (options.password) { const o = Object.assign({}, options); delete o.publicKey; delete o.mediation; return oGet.call(this, o); }
-            return new Promise(() => {});
+            const s = options.signal;
+            return new Promise((_, odrzuc) => {
+              if (!s || typeof s.addEventListener !== 'function') return;
+              const przerwij = () => odrzuc(s.reason || new DOMException('The operation was aborted.', 'AbortError'));
+              if (s.aborted) przerwij(); else s.addEventListener('abort', przerwij, { once: true });
+            });
           }
           return oGet.call(this, options);
         }
@@ -390,8 +404,15 @@ if (!internal) {
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
       };
     }
+    /* Ziarno od strony na samej gorze karty, nie od ramki. Liczone od adresu
+       ramki dawalo temu samemu elementowi sledzacemu, osadzonemu na dwoch
+       roznych stronach, identyczny odcisk - czyli dokladnie to, czemu ten
+       mechanizm ma zapobiegac. */
     let host = '';
-    try { host = location.hostname || ''; } catch (_) {}
+    try {
+      const przodkowie = location.ancestorOrigins;
+      host = przodkowie && przodkowie.length ? new URL(przodkowie[przodkowie.length - 1]).hostname : (location.hostname || '');
+    } catch (_) { try { host = location.hostname || ''; } catch (_e) {} }
     const originSeed = fnv1a(FP_SEED + '|' + host);
 
     // --- canvas ---
@@ -453,7 +474,15 @@ if (!internal) {
       // ladowanie" / petle captchy na suno.com, prawdopodobnie tez gdzie
       // indziej). Wybor z ponizszej puli jest stabilny per-domena (patrz
       // originSeed wyzej), tak jak reszta tego mechanizmu.
-      const GPU_POOL = [
+      /* Linux: Chrome pokazuje tam sterownik OpenGL (Mesa), nie Direct3D. Karta
+         "Direct3D11" przy systemie Linux to sprzecznosc tego samego rodzaju co
+         opisana wyzej. */
+      const GPU_POOL = NA_LINUX ? [
+        ['Google Inc. (Intel)', 'ANGLE (Intel, Mesa Intel(R) UHD Graphics 630 (CFL GT2), OpenGL 4.6)'],
+        ['Google Inc. (Intel)', 'ANGLE (Intel, Mesa Intel(R) Xe Graphics (TGL GT2), OpenGL 4.6)'],
+        ['Google Inc. (Intel)', 'ANGLE (Intel, Mesa Intel(R) UHD Graphics 620 (KBL GT2), OpenGL 4.6)'],
+        ['Google Inc. (AMD)', 'ANGLE (AMD, AMD Radeon Graphics (radeonsi, renoir, LLVM 15.0.7, DRM 3.54, 6.5.0-28-generic), OpenGL 4.6)'],
+      ] : [
         ['Google Inc. (Intel)', 'ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00003E92) Direct3D11 vs_5_0 ps_5_0, D3D11)'],
         ['Google Inc. (Intel)', 'ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)'],
         ['Google Inc. (NVIDIA)', 'ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 (0x00001F82) Direct3D11 vs_5_0 ps_5_0, D3D11)'],

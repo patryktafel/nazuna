@@ -145,7 +145,8 @@ function rozbierz(url) {
   try {
     const u = new URL(url);
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
-    return { http: u.protocol === 'http:', host: u.hostname.toLowerCase() };
+    // Kropka na koncu nazwy (evil.com.) to ten sam serwer - bez niej w porownaniach z lista.
+    return { http: u.protocol === 'http:', host: u.hostname.toLowerCase().replace(/\.$/, '') };
   } catch (_) { return null; }
 }
 

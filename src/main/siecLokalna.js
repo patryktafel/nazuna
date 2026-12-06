@@ -48,7 +48,17 @@ function sprawdz(ses, efemeryczna, details, zapytaj, zapamietana) {
   if (!cel || !lokalnyHost(cel.host)) return null;
 
   const wc = details.webContents && !details.webContents.isDestroyed() ? details.webContents : null;
-  const zrodlo = rozbierz(wc ? wc.getURL() : (details.referrer || ''));
+  /* Zrodlem jest strona na samej gorze karty. Bierzemy jej origin z ramki, bo
+     okienko about:blank albo dokument blob: otwarty przez publiczna strone ma
+     pusty adres, a origin dziedziczy po stronie, ktora go otworzyla. */
+  let adresZrodla = '';
+  try {
+    const gora = details.frame && !details.frame.isDestroyed() ? details.frame.top : null;
+    const origin = gora && !gora.isDestroyed() ? gora.origin : '';
+    if (origin && /^https?:\/\//i.test(origin)) adresZrodla = origin;
+  } catch (_) {}
+  if (!adresZrodla) adresZrodla = wc ? wc.getURL() : (details.referrer || '');
+  const zrodlo = rozbierz(adresZrodla);
   if (!zrodlo || !/^https?:$/.test(zrodlo.protokol) || lokalnyHost(zrodlo.host)) return null;
 
   const pamiec = zapamietana(ses, efemeryczna, zrodlo.host, UPRAWNIENIE);

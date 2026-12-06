@@ -205,7 +205,8 @@ function obce(ses, details) {
    linku czy wpisanego adresu), nigdy zasobow WEWNATRZ strony (obrazkow,
    zapytan fetch/XHR jakiejs aplikacji) - inaczej kazda strona korzystajaca
    z JSON-a przez fetch zaczelaby sama nawigowac gdzies indziej. */
-const VIEWER_TYPES = { 'application/pdf': 'pdf', 'application/json': 'textview', 'text/plain': 'textview' };
+// Bez prototypu: typ o nazwie "constructor" nie moze trafic we wbudowane pole obiektu.
+const VIEWER_TYPES = Object.assign(Object.create(null), { 'application/pdf': 'pdf', 'application/json': 'textview', 'text/plain': 'textview' });
 const doPodgladu = new Set();   // id kart, ktorych nawigacje wlasnie podmieniamy na podglad
 /* Czy blad ladowania tej karty to tylko skutek podmiany na podglad (a nie
    prawdziwy problem do pokazania). Jednorazowe - zdejmuje znacznik. */
@@ -291,6 +292,47 @@ function podmienNaPodglad(details, ses) {
   setImmediate(() => { try { wc.loadURL(cel); } catch (_) {} });
   return true;
 }
+
+/* Nasluch odpowiedzi serwera. Electron trzyma JEDEN taki nasluch na sesje, a
+   bloker w trybie Agresywnym zaklada wlasny (i zdejmuje wszystkie przy
+   wylaczaniu), wiec po kazdej takiej zmianie adblock.js wola te funkcje od
+   nowa. Bez tego wlaczenie trybu Agresywnego po cichu wylaczalo podglad PDF i
+   tekstu oraz sloiki ciasteczek az do ponownego uruchomienia. Naglowki CSP
+   blokera dokleja odbiorBlokera na koncu. */
+function zalozOdbior(ses) {
+  ses.webRequest.onHeadersReceived((details, callback) => {
+    // Ta sama zasada co w onBeforeSendHeaders - callback musi zostac
+    // wywolany zawsze, inaczej to zadanie wisi w nieskonczonosc.
+    let h = null;
+    let ruszone = false;
+    try {
+      const podglad = podmienNaPodglad(details, ses);
+      if (podglad && podglad.naglowki) return callback({ responseHeaders: podglad.naglowki });
+      if (podglad) return callback({ cancel: true });
+      h = details.responseHeaders;
+      if (h && obceCiasteczka && obce(ses, details)) {
+        for (const klucz of Object.keys(h)) {
+          if (klucz.toLowerCase() !== 'set-cookie') continue;
+          const lista = Array.isArray(h[klucz]) ? h[klucz] : [h[klucz]];
+          h[klucz] = lista.map(doSloika);
+          ruszone = true;
+        }
+      }
+    } catch (_) { /* nizej: zadanie idzie dalej bez naszych zmian */ }
+    const nasze = () => (ruszone && h ? { responseHeaders: h } : {});
+    let odpowiedziano = false;
+    try {
+      const przejal = adblock.odbiorBlokera(ses, details, (odp) => {
+        if (odpowiedziano) return;
+        odpowiedziano = true;
+        callback(odp && odp.responseHeaders ? odp : nasze());
+      });
+      if (przejal) return;
+    } catch (_) { /* nizej */ }
+    if (!odpowiedziano) { odpowiedziano = true; callback(nasze()); }
+  });
+}
+adblock.poZmianieNasluchow(zalozOdbior);
 
 function forPartition(partition) {
   const ses = partition ? session.fromPartition(partition) : session.defaultSession;
@@ -395,28 +437,7 @@ function prepare(ses, efemeryczna) {
   /* Ciasteczko zakladane przez osadzony element trafia do jego sloika dla
      tej strony: dopisujemy Partitioned. Bez tego Chromium by je odrzucil, a
      strony z osadzonymi logowaniami, czatami czy odtwarzaczami by sie psuly. */
-  ses.webRequest.onHeadersReceived((details, callback) => {
-    // Ta sama zasada co wyzej w onBeforeSendHeaders - callback musi zostac
-    // wywolany zawsze, inaczej to zadanie wisi w nieskonczonosc.
-    try {
-      const podglad = podmienNaPodglad(details, ses);
-      if (podglad && podglad.naglowki) return callback({ responseHeaders: podglad.naglowki });
-      if (podglad) return callback({ cancel: true });
-      if (!obceCiasteczka || !obce(ses, details)) return callback({});
-      const h = details.responseHeaders;
-      if (!h) return callback({});
-      let ruszone = false;
-      for (const klucz of Object.keys(h)) {
-        if (klucz.toLowerCase() !== 'set-cookie') continue;
-        const lista = Array.isArray(h[klucz]) ? h[klucz] : [h[klucz]];
-        h[klucz] = lista.map(doSloika);
-        ruszone = true;
-      }
-      callback(ruszone ? { responseHeaders: h } : {});
-    } catch (_) {
-      callback({});
-    }
-  });
+  zalozOdbior(ses);
 
   ses.setPermissionRequestHandler(async (webContents, permission, callback, details) => {
     const origin = (() => {
