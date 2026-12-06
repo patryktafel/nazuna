@@ -231,21 +231,27 @@ function bookmarkList() { return bookmarks.data.items; }
    gwiazdka i Ctrl+D). Ta sama strona moze byc w obu naraz i usuniecie jej z
    jednego miejsca nie rusza drugiego. "other" to stara nazwa z wczesniejszych
    wersji, liczona jako menu. Folder nalezy tam, gdzie jego folder nadrzedny. */
-function miejsceZakladki(parent) {
+function miejsceZakladki(parent, poId = null) {
   const items = bookmarks.data.items;
   let p = parent;
   for (let i = 0; i < 50 && p; i++) {
     if (p === 'bar') return 'bar';
     if (p === 'menu' || p === 'other') return 'menu';
-    const nad = items.find((b) => b.id === p);
+    const nad = poId ? poId.get(p) : items.find((b) => b.id === p);
     if (!nad) break;
     p = nad.parent;
   }
   return 'bar';
 }
 
+/* Spis folderow po id budowany raz na cale przeszukanie. Szukanie folderu
+   nadrzednego po calej liscie dla kazdej zakladki z osobna dawalo przy kilku
+   tysiacach zakladek (import) wielosekundowe zaciecie. */
 function linkiW(gdzie) {
-  return bookmarks.data.items.filter((b) => b.type === 'link' && miejsceZakladki(b.parent) === gdzie);
+  const items = bookmarks.data.items;
+  const poId = new Map();
+  for (const b of items) if (b.type === 'folder') poId.set(b.id, b);
+  return items.filter((b) => b.type === 'link' && miejsceZakladki(b.parent, poId) === gdzie);
 }
 
 function isBookmarked(url, gdzie = 'menu') { return linkiW(gdzie).some((b) => b.url === url); }
@@ -277,7 +283,9 @@ function addSeparator(parent = 'bar') {
 function updateBookmark(id, patch) {
   const item = bookmarks.data.items.find((b) => b.id === id);
   if (!item) return null;
-  Object.assign(item, patch);
+  // Tylko pola, ktore wolno zmieniac: id, typ i miejsce maja wlasne funkcje.
+  if (patch && typeof patch.title === 'string') item.title = patch.title;
+  if (patch && typeof patch.url === 'string' && item.type === 'link') item.url = patch.url;
   bookmarks.save();
   return item;
 }

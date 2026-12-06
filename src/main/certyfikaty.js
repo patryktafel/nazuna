@@ -77,8 +77,10 @@ function zaufaj(url, naStale) {
 /** Usuniecie zapisanego wyjatku w Ustawieniach ma dzialac od razu, takze
     dla strony otwartej w tym uruchomieniu. Bez klucza czysci wszystkie. */
 function zapomnij(klucz) {
-  if (klucz === undefined) { zaufane.clear(); return; }
+  // Razem z wyjatkiem znika znacznik "otwarte mimo bledu" (otwarta klodka).
+  if (klucz === undefined) { zaufane.clear(); uzyte.clear(); return; }
   zaufane.delete(String(klucz).toLowerCase());
+  uzyte.delete(String(klucz).toLowerCase());
 }
 
 /** Czy strona pod tym adresem zostala otwarta dzieki wyjatkowi (klodka ma byc otwarta). */

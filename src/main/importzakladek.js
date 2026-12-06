@@ -177,7 +177,12 @@ function znajdz() {
 }
 
 /* Lista do pokazania: tylko zrodla, w ktorych naprawde sa jakies zakladki. */
+/* Samo policzenie zakladek wymaga wczytania plikow innych przegladarek (u
+   Firefoksa takze skopiowania bazy), a strona Ustawien i kreator pytaja o to
+   przy otwarciu. Wynik sluzy przez minute. */
+let wykryte = null;   // { czas, wynik }
 function wykryj() {
+  if (wykryte && Date.now() - wykryte.czas < 60 * 1000) return wykryte.wynik;
   const wynik = [];
   for (const z of znajdz()) {
     try {
@@ -188,6 +193,7 @@ function wykryj() {
       console.warn('[import] nie moge odczytac', z.id, err.message);
     }
   }
+  wykryte = { czas: Date.now(), wynik };
   return wynik;
 }
 

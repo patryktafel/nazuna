@@ -43,7 +43,17 @@ function odczytajProgId(klucz) {
   });
 }
 
-async function status() {
+/* Strona Ustawien pyta o to przy kazdym rysowaniu (kilka razy przy samym
+   otwarciu i po kazdym przelaczniku), a odpowiedz wymaga uruchomienia
+   osobnego programu. Ta sama odpowiedz sluzy wiec przez kilka sekund. */
+let ostatni = null;   // { czas, obietnica }
+function status() {
+  if (ostatni && Date.now() - ostatni.czas < 4000) return ostatni.obietnica;
+  ostatni = { czas: Date.now(), obietnica: odczytajStatus() };
+  return ostatni.obietnica;
+}
+
+async function odczytajStatus() {
   // macOS: system sam pyta uzytkownika o zgode przy zmianie domyslnej przegladarki.
   if (process.platform === 'darwin') return { obslugiwane: app.isPackaged, domyslna: app.isDefaultProtocolClient('http') && app.isDefaultProtocolClient('https') };
   if (process.platform === 'linux') {
@@ -56,6 +66,7 @@ async function status() {
 }
 
 function otworzUstawienia() {
+  ostatni = null;
   if (process.platform === 'darwin') {
     if (app.isPackaged) { app.setAsDefaultProtocolClient('http'); app.setAsDefaultProtocolClient('https'); }
     return;

@@ -2,6 +2,8 @@
 const fs = require('fs');
 const path = require('path');
 
+const CHWILOWE = new Set(['EBUSY', 'EPERM', 'EACCES']);
+
 /** Tiny debounced JSON store. Atomic writes, survives a crash mid-save. */
 class Store {
   /* opcje.kopia: trzymaj obok plik .bak z ostatnia dobra wersja (zakladki,
@@ -31,20 +33,37 @@ class Store {
         this._kopia = false;
       }
       console.error('[store] zepsuty plik, odlozony jako', bok);
-      const zKopii = this._wczytaj(`${file}.bak`);
-      if (zKopii.ok) {
-        Object.assign(this.data, zKopii.dane);
-        console.error('[store] wczytano kopie', `${file}.bak`);
-      }
+      this._zKopii(file);
+    } else if (this._kopia) {
+      /* Pliku nie ma, a kopia jest: poprzednie uruchomienie odlozylo zepsuty
+         plik i nie zdazylo zapisac odzyskanych danych. */
+      this._zKopii(file);
     }
+  }
+
+  /* Dane z kopii .bak trafiaja od razu z powrotem do glownego pliku. Inaczej
+     po zamknieciu bez zadnej zmiany glownego pliku dalej by nie bylo, a
+     nastepne zapisy nadpisalyby kopie pustym stanem. */
+  _zKopii(file) {
+    const zKopii = this._wczytaj(`${file}.bak`);
+    if (!zKopii.ok) return;
+    Object.assign(this.data, zKopii.dane);
+    console.error('[store] wczytano kopie', `${file}.bak`);
+    this.flush();
   }
 
   /* { ok, dane } albo { ok: false, zepsuty } - zepsuty=false gdy pliku po
      prostu nie ma. */
   _wczytaj(file) {
     let tekst;
-    try { tekst = fs.readFileSync(file, 'utf8'); } catch (err) {
-      return { ok: false, zepsuty: err.code !== 'ENOENT' };
+    /* Plik chwilowo zajety (antywirus, indeksowanie) to nie zepsuty plik:
+       kilka krotkich prob, zanim dobry plik zostanie odlozony na bok. */
+    for (let proba = 0; ; proba++) {
+      try { tekst = fs.readFileSync(file, 'utf8'); break; } catch (err) {
+        if (err.code === 'ENOENT') return { ok: false, zepsuty: false };
+        if (proba >= 3 || !CHWILOWE.has(err.code)) return { ok: false, zepsuty: true };
+        try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 80); } catch (_) {}
+      }
     }
     try {
       // BOM po recznej edycji w Notatniku to nie zepsuty plik.
@@ -102,7 +121,15 @@ class Store {
           // Obecny plik to poprzedni udany zapis - zostaje jako .bak.
           await fs.promises.copyFile(this.file, `${this.file}.bak`).catch(() => {});
         }
-        await fs.promises.rename(tmp, this.file);
+        /* W Windows podmiana pliku, ktory ktos na chwile otworzyl, konczy sie
+           bledem EPERM/EBUSY. Bez ponowienia ostatni zapis przed zamknieciem
+           (karty sesji, nowe haslo) przepadal bez sladu. */
+        for (let proba = 0; ; proba++) {
+          try { await fs.promises.rename(tmp, this.file); break; } catch (err) {
+            if (proba >= 4 || !CHWILOWE.has(err.code)) throw err;
+            await new Promise((r) => setTimeout(r, 60 * (proba + 1)));
+          }
+        }
       } catch (err) {
         console.error('[store] nie udało się zapisać', this.file, err.message);
       }

@@ -72,6 +72,10 @@ function zgloszenie(win, p, sender, ramka) {
       if (!aktywna || aktywna.wc !== sender) { doZapisania.delete(klucz); return; }
       d.pokazane = true;
       win.pokazToast('haslo:pytanie', { klucz, host: d.host, login: d.login, rodzaj: d.rodzaj });
+      /* Pytanie bez odpowiedzi nie trzyma hasla w pamieci bez konca:
+         powiadomienie samo znika po pol minuty, tu zapas na kursor nad nim. */
+      setTimeout(() => doZapisania.delete(klucz), 5 * 60 * 1000).unref();
+      sender.once('destroyed', () => doZapisania.delete(klucz));
     } catch (_) { doZapisania.delete(klucz); }
   };
   setTimeout(pokaz, ZWLOKA_PYTANIA_MS);

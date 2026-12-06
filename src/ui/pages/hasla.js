@@ -12,6 +12,7 @@ let wybrany = null;
 let menuOtwarte = false;
 const haslaPokazane = new Map();
 const HASLO_WIDOCZNE_MS = 30 * 1000;
+let zegarHasla = null;
 
 async function wczytajHasla() {
   haslaStan = await api.invoke('hasla.stan').catch(() => null) || { dostepny: false, powod: 'Nie udało się otworzyć sejfu.', liczba: 0 };
@@ -119,13 +120,15 @@ page.addEventListener('click', async (e) => {
   if (t.dataset.otworz) { api.send('tab.new', { url: t.dataset.otworz }); return; }
   if (t.dataset.hasloPokaz) {
     const id = t.dataset.hasloPokaz;
-    if (haslaPokazane.has(id)) { haslaPokazane.delete(id); render(); return; }
+    if (haslaPokazane.has(id)) { clearTimeout(zegarHasla); haslaPokazane.delete(id); render(); return; }
     const r = await api.invoke('hasla.pokaz', { id }).catch(() => null);
     if (!r || typeof r.haslo !== 'string') { toast('Nie udało się odczytać hasła'); return; }
     haslaPokazane.clear();
     haslaPokazane.set(id, r.haslo);
     render();
-    setTimeout(() => { if (haslaPokazane.delete(id)) render(); }, HASLO_WIDOCZNE_MS);
+    // Jeden zegar: poprzedni (z wczesniejszego pokazania) chowal haslo za wczesnie.
+    clearTimeout(zegarHasla);
+    zegarHasla = setTimeout(() => { if (haslaPokazane.delete(id)) render(); }, HASLO_WIDOCZNE_MS);
     return;
   }
   if (t.dataset.hasloKopiuj) {

@@ -201,6 +201,7 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     if (process.platform === 'darwin') require('./appMenu').install(W);
     starttrace.znacznik('app.whenReady');
+    require('./podgladPdf').start();
     // Aktualizacje (tylko spakowana wersja dla Windows - patrz updater.js).
     // Tak jak Chrome: sprawdzamy zanim pokaze sie cokolwiek. Jesli jest nowa
     // wersja, pobieramy ja i instalujemy po cichu, zanim uzytkownik zobaczy

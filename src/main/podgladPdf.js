@@ -63,7 +63,15 @@ function plikDla(url, ses) {
   return w;
 }
 
-sprzataj(true);
-setInterval(() => sprzataj(false), 60 * 60 * 1000).unref();
+/* Wolane dopiero, gdy to uruchomienie jest glowna instancja (index.js). Przy
+   wczytaniu modulu sprzatalo tez kazde drugie uruchomienie (klikniety link w
+   innym programie), kasujac pliki otwarte w dzialajacej Nazunie. */
+let uruchomione = false;
+function start() {
+  if (uruchomione) return;
+  uruchomione = true;
+  sprzataj(true);
+  setInterval(() => sprzataj(false), 60 * 60 * 1000).unref();
+}
 
-module.exports = { oznacz, przejmij, plikDla };
+module.exports = { oznacz, przejmij, plikDla, start };

@@ -56,7 +56,10 @@ function safeFilename(raw) {
   let name = path.basename(String(raw || '')).replace(/[\x00-\x1f<>:"/\\|?*]/g, '_').trim();
   name = name.replace(/^\.+/, '').replace(/[. ]+$/, '');
   if (!name) name = 'plik';
-  return name.slice(0, 180);
+  if (name.length <= 180) return name;
+  // Skracamy sama nazwe, nie rozszerzenie: ucieta nazwa tracila je jako pierwsze.
+  const ext = path.extname(name).slice(0, 20);
+  return name.slice(0, name.length - path.extname(name).length).slice(0, 180 - ext.length).replace(/[. ]+$/, '') + ext;
 }
 
 // macOS: obrazy dyskow, instalatory, paczki aplikacji i skrypty AppleScript/Automatora.
@@ -301,6 +304,8 @@ function attach(session) {
     let lastTime = Date.now();
 
     item.on('updated', (_e, state) => {
+      const stanPrzed = record.state;
+      const sciezkaPrzed = record.savePath;
       record.savePath = item.getSavePath();
       record.filename = path.basename(record.savePath || record.filename) || record.filename;
       record.received = item.getReceivedBytes();
@@ -313,7 +318,10 @@ function attach(session) {
         lastBytes = record.received;
         lastTime = now;
       }
-      zapisz(false);
+      /* Na dysk tylko zmiana stanu. Sam postep (bajty, predkosc) zapisywal
+         caly plik listy kilka razy na sekunde przez cale pobieranie, a po
+         ponownym uruchomieniu i tak nie jest do niczego potrzebny. */
+      if (record.state !== stanPrzed || record.savePath !== sciezkaPrzed) zapisz(false);
       broadcast('download-updated', serialise(item, record));
     });
 

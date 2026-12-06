@@ -309,7 +309,7 @@ function czytajCsv(tekst) {
     const z = t[i];
     if (wCudzyslowie) {
       if (z === '"') { if (t[i + 1] === '"') { pole += '"'; i++; } else wCudzyslowie = false; } else pole += z;
-    } else if (z === '"') wCudzyslowie = true;
+    } else if (z === '"' && pole === '') wCudzyslowie = true;   // cudzyslow otwiera pole tylko na jego poczatku
     else if (z === ',') { wiersz.push(pole); pole = ''; }
     else if (z === '\n' || z === '\r') {
       if (z === '\r' && t[i + 1] === '\n') i++;
@@ -355,9 +355,13 @@ function odszyfrujPlik(tekst, hasloPliku) {
   const N = Number(j.kdf.N), r = Number(j.kdf.r), p = Number(j.kdf.p);
   if (![16384, 32768, 65536, 131072].includes(N) || r !== 8 || p !== 1) throw new Error('format');
   const k = kluczZHasla(hasloPliku, Buffer.from(String(j.kdf.sol), 'base64'), { N, r, p, maxmem: 320 * 1024 * 1024 });
-  const szyfr = crypto.createDecipheriv('aes-256-gcm', k, Buffer.from(String(j.iv), 'base64'));
+  // Stale dlugosci: skrocony znacznik z podstawionego pliku bylby latwiejszy do podrobienia.
+  const iv = Buffer.from(String(j.iv), 'base64');
+  const znacznik = Buffer.from(String(j.znacznik), 'base64');
+  if (iv.length !== 12 || znacznik.length !== 16) throw new Error('format');
+  const szyfr = crypto.createDecipheriv('aes-256-gcm', k, iv, { authTagLength: 16 });
   szyfr.setAAD(Buffer.from(`${FORMAT_PLIKU}|1`, 'utf8'));
-  szyfr.setAuthTag(Buffer.from(String(j.znacznik), 'base64'));
+  szyfr.setAuthTag(znacznik);
   const jawne = Buffer.concat([szyfr.update(Buffer.from(String(j.dane), 'base64')), szyfr.final()]).toString('utf8');
   return JSON.parse(jawne).map((o) => ({ adres: String(o.a || ''), login: String(o.l || ''), haslo: String(o.h || '') }));
 }
