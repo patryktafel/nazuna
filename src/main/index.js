@@ -147,8 +147,8 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  /* Drugie uruchomienie, zanim pierwsze skonczylo start (np. przez do 60 s
-     czeka na sprawdzenie aktualizacji). Wtedy nie ma jeszcze IPC ani obslugi
+  /* Drugie uruchomienie, zanim pierwsze skonczylo start (np. gdy instaluje
+     sie pobrana aktualizacja). Wtedy nie ma jeszcze IPC ani obslugi
      nazuna:// w sesji paska, wiec okno utworzone w tej chwili nigdy by sie
      nie pokazalo i zostaloby niewidocznym "zombie" trzymajacym proces.
      Do konca startu tylko zapamietujemy argumenty, a whenReady je obsluzy. */
@@ -202,22 +202,28 @@ if (!gotLock) {
     if (process.platform === 'darwin') require('./appMenu').install(W);
     starttrace.znacznik('app.whenReady');
     require('./podgladPdf').start();
-    // Aktualizacje (tylko spakowana wersja dla Windows - patrz updater.js).
-    // Tak jak Chrome: sprawdzamy zanim pokaze sie cokolwiek. Jesli jest nowa
-    // wersja, pobieramy ja i instalujemy po cichu, zanim uzytkownik zobaczy
-    // przegladarke - a potem program sam otwiera sie juz zaktualizowany.
-    // Limit czasu (60s) to tylko siatka bezpieczenstwa: przy zlym polaczeniu
-    // przegladarka i tak ma sie otworzyc, aktualizacja doleci pozniej w tle.
+    /* Aktualizacje (tylko spakowana wersja dla Windows - patrz updater.js).
+       Okno pokazuje sie od razu, a sprawdzenie i pobieranie ida w tle. Start
+       czeka na aktualizacje tylko wtedy, gdy pobrany instalator nowszej wersji
+       lezy juz na dysku: wtedy instaluje sie po cichu, zanim uzytkownik
+       zobaczy przegladarke, i program sam otwiera sie juz zaktualizowany.
+       Limit czasu (60s) to siatka bezpieczenstwa: przy zlym polaczeniu
+       przegladarka i tak ma sie otworzyc. */
     updater.init((stan) => W.broadcastAll('update:status', stan));
     if (updater.dostepny()) {
-      starttrace.znacznik('przed sprawdzeniem aktualizacji (limit 60s)');
-      const zainstalowano = await updater.sprawdzPrzedStartem(60 * 1000);
-      starttrace.znacznik('po sprawdzeniu aktualizacji, zainstalowano=' + zainstalowano);
-      if (zainstalowano) {
-        updater.zainstalujCicho();
-        return; // program zaraz sie zamknie i otworzy na nowo - nie budujemy juz okna
+      let sprawdzone = false;
+      if (updater.czekaPobrana()) {
+        starttrace.znacznik('pobrana aktualizacja czeka: sprawdzenie przed oknem (limit 60s)');
+        const zainstalowano = await updater.sprawdzPrzedStartem(60 * 1000);
+        starttrace.znacznik('po sprawdzeniu aktualizacji, zainstalowano=' + zainstalowano);
+        if (zainstalowano) {
+          updater.zainstalujCicho();
+          return; // program zaraz sie zamknie i otworzy na nowo - nie budujemy juz okna
+        }
+        sprawdzone = true;
       }
-      // Nic nie znaleziono (albo zabraklo czasu) - program rusza normalnie.
+      // Pierwsze sprawdzenie chwile po starcie, zeby nie rywalizowalo z otwieraniem okna.
+      if (!sprawdzone) setTimeout(() => { updater.sprawdz('start-w-tle').catch(() => {}); }, 10 * 1000);
       // Regularne sprawdzanie w tle co kilka godzin, dla okna otwartego
       // caly dzien - inaczej samo nigdy by sie nie dowiedzialo o nowej
       // wersji az do nastepnego pelnego restartu.

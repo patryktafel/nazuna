@@ -81,7 +81,7 @@ api.on('update:status', (stan) => {
     if (tytul) { tytul.textContent = `Pobieranie aktualizacji... ${stan.procent ?? 0}%`; return; }
     const node = pokaz(`
       <div class="row">${iconSvg('download')}<div class="title">Pobieranie aktualizacji... ${stan.procent ?? 0}%</div>${zamknij}</div>
-      <div class="sub">Nazuna zainstaluje ją sama, gdy pobieranie się skończy.</div>`);
+      <div class="sub">Zainstaluje się sama przy najbliższym uruchomieniu programu.</div>`);
     node.dataset.pobieranie = '1';
     // Zamkniete krzyzykiem ma zostac zamkniete, a nie wracac przy nastepnym procencie.
     node.querySelector('[data-act="close"]').addEventListener('click', () => { ukrytePobieranie = true; });

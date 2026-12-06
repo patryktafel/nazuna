@@ -205,13 +205,14 @@ function init(onZmiana) {
     return;
   }
 
-  // Tak jak w Chrome czy Firefoksie: znaleziona aktualizacja pobiera sie sama,
-  // w tle, bez pytania, a instaluje sie sama przy najblizszym zamknieciu
-  // programu - bez wymuszania restartu w trakcie pracy. Karta w rogu okna i
-  // przycisk w nazuna://about zostaja, dla kogos kto wolałby zrobic to od
-  // razu, ale nie trzeba juz nic klikac, zeby aktualizacja w ogole ruszyla.
+  /* Znaleziona aktualizacja pobiera sie sama, w tle, bez pytania, a instaluje
+     przy nastepnym uruchomieniu, zanim pokaze sie okno (patrz czekaPobrana i
+     sprawdzPrzedStartem). Karta w rogu okna i przycisk w nazuna://about
+     zostaja dla kogos, kto woli zainstalowac od razu. Instalacja przy
+     zamykaniu jest wylaczona: instalator dzialajacy w tle po zamknieciu
+     zamykalby Nazune uruchomiona zaraz potem. */
   autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.autoInstallOnAppQuit = false;
   // Wlasny dziennik zamiast domyslnego - przekazuje surowy, wewnetrzny log
   // electron-updatera (dokladne URL-e, odpowiedzi, porownania wersji) do
   // tego samego pliku co nasze zdarzenia wyzej.
@@ -269,15 +270,38 @@ function zainstalujCicho() {
   autoUpdater.quitAndInstall(true, true);
 }
 
-/* Sprawdzenie tuz przy starcie, zanim pokaze sie okno - tak jak Chrome:
-   znajdzie nowa wersje, pobierze ja i zainstaluje, zanim uzytkownik w ogole
-   zobaczy przegladarke, a potem otworzy ja juz zaktualizowana. Zwraca true,
+/* Czy na dysku czeka pobrany instalator wersji nowszej niz uruchomiona.
+   Tylko wtedy start czeka na sprawdzenie aktualizacji (sprawdzPrzedStartem);
+   w kazdym innym przypadku okno pokazuje sie od razu, a sprawdzenie idzie w
+   tle. Wczesniej kazde uruchomienie czekalo na odpowiedz serwera 1-2 sekundy.
+   electron-updater trzyma pobrany plik w folderze "pending" swojej pamieci
+   podrecznej, a numer wersji jest w nazwie pliku instalatora. Kazda
+   watpliwosc (brak pliku, nieczytelny opis) daje false: sprawdzenie w tle
+   pobierze wtedy wersje od nowa i zainstaluje ja przy kolejnym starcie. */
+function czekaPobrana() {
+  try {
+    if (!dostepny()) return false;
+    const baza = process.env.LOCALAPPDATA || path.join(require('os').homedir(), 'AppData', 'Local');
+    const folder = path.join(baza, 'nazuna-updater', 'pending');
+    const opis = JSON.parse(fs.readFileSync(path.join(folder, 'update-info.json'), 'utf8'));
+    const nazwa = path.basename(String((opis && opis.fileName) || ''));
+    const m = /(\d+\.\d+\.\d+)/.exec(nazwa);
+    if (!m || !fs.existsSync(path.join(folder, nazwa))) return false;
+    const czeka = nowsza(m[1], app.getVersion());
+    log('info', 'czekaPobrana: w pamieci podrecznej', m[1], 'uruchomiona', app.getVersion(), 'czeka=', czeka);
+    return czeka;
+  } catch (_) { return false; }
+}
+
+/* Sprawdzenie tuz przy starcie, zanim pokaze sie okno. Uzywane, gdy pobrana
+   aktualizacja juz czeka na dysku (czekaPobrana): instaluje ja, zanim uzytkownik
+   zobaczy przegladarke, a potem otwiera ja juz zaktualizowana. Zwraca true,
    jesli aktualizacja zostala pobrana i wolajacy powinien wywolac
    zainstalujCicho() i nie budowac juz okna w tym uruchomieniu (program i tak
    zaraz sie zamknie i otworzy na nowo). Zwraca false w kazdym innym
    przypadku (brak aktualizacji, blad, albo zwyczajnie zabrako czasu) -
    wtedy program ma ruszyc normalnie, pobieranie leci dalej w tle i
-   zainstaluje sie przy nastepnej okazji (patrz autoInstallOnAppQuit). Limit
+   zainstaluje sie przy nastepnym uruchomieniu. Limit
    czasu jest tylko siatka bezpieczenstwa na wypadek zlego polaczenia -
    nigdy nie chcemy, zeby przegladarka odmowila otwarcia sie przez sam
    problem z siecia. */
@@ -310,4 +334,4 @@ function sprawdzPrzedStartem(limitMs) {
 
 function stan() { return stanAktualizacji; }
 
-module.exports = { init, sprawdz, pobierz, zainstaluj, zainstalujCicho, sprawdzPrzedStartem, stan, dostepny };
+module.exports = { init, sprawdz, pobierz, zainstaluj, zainstalujCicho, sprawdzPrzedStartem, czekaPobrana, stan, dostepny };

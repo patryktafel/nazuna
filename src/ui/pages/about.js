@@ -16,7 +16,7 @@ function opisAktualizacji(stan) {
     case 'pobieranie':
       return { tekst: `Pobieranie aktualizacji... ${stan.procent ?? 0}%`, tag: ['pobieranie', 'warn'], przycisk: null };
     case 'pobrana':
-      return { tekst: `Aktualizacja ${esc(stan.wersja || '')} pobrana. Zainstaluje się sama przy najbliższym zamknięciu Nazuny, albo od razu, jeśli klikniesz niżej.`, tag: ['pobrana', 'ok'], przycisk: { id: 'updInstall', label: 'Zainstaluj i uruchom ponownie' } };
+      return { tekst: `Aktualizacja ${esc(stan.wersja || '')} pobrana. Zainstaluje się sama przy najbliższym uruchomieniu Nazuny, albo od razu, jeśli klikniesz niżej.`, tag: ['pobrana', 'ok'], przycisk: { id: 'updInstall', label: 'Zainstaluj i uruchom ponownie' } };
     case 'blad':
       return { tekst: `Nie udało się sprawdzić aktualizacji${stan.komunikat ? `: ${esc(stan.komunikat)}` : '.'}`, tag: ['błąd', 'low'], przycisk: { id: 'updCheck', label: 'Spróbuj ponownie' } };
     default:
