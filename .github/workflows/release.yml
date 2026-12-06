@@ -41,6 +41,17 @@ jobs:
           # Bez pamieci podrecznej pakietow: wydanie ma powstawac z czystego pobrania.
           package-manager-cache: false
 
+      # Znacznik i numer w package.json musza byc ta sama wersja. Przy rozjezdzie
+      # instalator trafilby do wydania o innym numerze niz paczki dla Linux.
+      - name: Sprawdz zgodnosc znacznika z numerem wersji
+        shell: bash
+        run: |
+          wersja="v$(node -p "require('./package.json').version")"
+          if [ "$wersja" != "$GITHUB_REF_NAME" ]; then
+            echo "Znacznik $GITHUB_REF_NAME nie zgadza sie z package.json ($wersja)"
+            exit 1
+          fi
+
       - name: Zainstaluj zaleznosci
         run: npm ci --no-audit --no-fund
 
@@ -63,6 +74,20 @@ jobs:
       # wbudowanym w windows-latest. CSC_LINK to zawartosc pliku .pfx
       # zakodowana w base64 (nie sciezka do pliku), CSC_KEY_PASSWORD to
       # haslo ustawione przy generowaniu certyfikatu.
+      # Bez certyfikatu electron-builder buduje instalator bez podpisu i mimo to
+      # go publikuje. Taki instalator nie sprawdzalby tez podpisu przy kolejnych
+      # aktualizacjach, wiec budowanie ma sie tu zatrzymac.
+      - name: Sprawdz obecnosc certyfikatu
+        shell: bash
+        run: |
+          if [ -z "$CSC_LINK" ] || [ -z "$CSC_KEY_PASSWORD" ]; then
+            echo "Brak certyfikatu podpisujacego (sekrety NAZUNA_CERT_PFX_BASE64 i NAZUNA_CERT_PASSWORD)"
+            exit 1
+          fi
+        env:
+          CSC_LINK: ${{ secrets.NAZUNA_CERT_PFX_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.NAZUNA_CERT_PASSWORD }}
+
       - name: Zbuduj i opublikuj instalator
         run: npm run dist:publish
         env:
@@ -101,6 +126,17 @@ jobs:
           package-manager-cache: false
 
       # Silnik z npm nie jest potrzebny (paczka powstaje z electron-wv-linux).
+      # Znacznik i numer w package.json musza byc ta sama wersja. Przy rozjezdzie
+      # instalator trafilby do wydania o innym numerze niz paczki dla Linux.
+      - name: Sprawdz zgodnosc znacznika z numerem wersji
+        shell: bash
+        run: |
+          wersja="v$(node -p "require('./package.json').version")"
+          if [ "$wersja" != "$GITHUB_REF_NAME" ]; then
+            echo "Znacznik $GITHUB_REF_NAME nie zgadza sie z package.json ($wersja)"
+            exit 1
+          fi
+
       - name: Zainstaluj zaleznosci
         run: npm ci --no-audit --no-fund
         env:

@@ -10,12 +10,26 @@ const { ElectronBlocker } = require('@ghostery/adblocker-electron');
     console.log('adblock.bin juz istnieje, pomijam');
     return;
   }
-  try {
-    const blocker = await ElectronBlocker.fromPrebuiltAdsAndTracking(fetch);
-    fs.writeFileSync(out, Buffer.from(blocker.serialize()));
-    console.log('adblock.bin zapisany,', (fs.statSync(out).size / 1024 / 1024).toFixed(2), 'MB');
-  } catch (err) {
-    console.warn('nie udalo sie pobrac list filtrow:', err.message);
-    console.warn('przegladarka pobierze je przy pierwszym uruchomieniu');
+  // Kilka prob: pojedynczy blad sieci nie powinien decydowac o wydaniu.
+  let blad = null;
+  for (let proba = 1; proba <= 3; proba++) {
+    try {
+      const blocker = await ElectronBlocker.fromPrebuiltAdsAndTracking(fetch);
+      fs.writeFileSync(out, Buffer.from(blocker.serialize()));
+      console.log('adblock.bin zapisany,', (fs.statSync(out).size / 1024 / 1024).toFixed(2), 'MB');
+      return;
+    } catch (err) {
+      blad = err;
+      console.warn(`proba ${proba}: nie udalo sie pobrac list filtrow:`, err.message);
+      await new Promise((r) => setTimeout(r, 5000 * proba));
+    }
   }
+  /* Przy budowaniu wydania brak list to blad: instalator wyszedlby bez blokera
+     dzialajacego od pierwszego uruchomienia. Lokalnie tylko ostrzezenie. */
+  if (process.env.CI) {
+    console.error('brak list filtrow, budowanie wydania przerwane:', blad && blad.message);
+    process.exitCode = 1;
+    return;
+  }
+  console.warn('przegladarka pobierze je przy pierwszym uruchomieniu');
 })();
