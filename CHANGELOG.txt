@@ -1,6 +1,16 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.128 - 7 grudnia 2026
+------------------------
+
+Aktualizacja z przycisku bez okna instalatora
+
+- Przycisk "Zainstaluj i uruchom ponownie" (powiadomienie w rogu okna i
+  strona "O Nazunie") instaluje nowa wersje po cichu, bez okna instalatora
+  z paskiem postepu. Nazuna zamyka sie, aktualizuje i otwiera ponownie
+  sama, tak samo jak przy instalacji podczas uruchamiania. Dotyczy Windows.
+
 0.1.127 - 7 grudnia 2026
 ------------------------
 
