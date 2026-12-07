@@ -60,6 +60,33 @@ function pageFlags(partition) {
    odswiezeniu paska, a data.isBookmarked liczy cala liste od nowa, wiec przy
    tysiacach zakladek przycinalo. Kasowane w broadcastAll('bookmarks:changed'). */
 let adresyMenuZakladek = null;
+
+/* Miejsce okna pamietane osobno dla kazdego ukladu ekranow (monitory.uklad).
+   Wczesniej bylo jedno: gdy zewnetrzny monitor byl uspiony albo odlaczony,
+   okno otwieralo sie na pozostalym ekranie i to miejsce nadpisywalo
+   zapamietane - po powrocie monitora okno zostawalo juz na ekranie laptopa.
+   Teraz kazdy uklad ma wlasny wpis, wiec praca bez monitora nie rusza miejsca
+   zapamietanego z monitorem. Trzymamy kilka ostatnio uzywanych ukladow. */
+const LIMIT_UKLADOW = 8;
+let zmianaEkranowDo = 0;   // do kiedy trwa zmiana ukladu ekranow (bez zapisu pozycji)
+function miejsceDlaUkladu(klucz) {
+  const wszystkie = data.settings.get('oknaWgEkranow', null);
+  const m = wszystkie && typeof wszystkie === 'object' ? wszystkie[klucz] : null;
+  if (!m || !m.b || ![m.b.x, m.b.y, m.b.width, m.b.height].every(Number.isFinite)) return null;
+  return { b: { x: m.b.x, y: m.b.y, width: m.b.width, height: m.b.height }, m: !!m.m };
+}
+function zapiszMiejsceDlaUkladu(klucz, miejsce) {
+  if (!klucz) return;
+  const stare = data.settings.get('oknaWgEkranow', null);
+  const wszystkie = stare && typeof stare === 'object' && !Array.isArray(stare) ? { ...stare } : {};
+  wszystkie[klucz] = { b: miejsce.b, m: !!miejsce.m, t: Date.now() };
+  const klucze = Object.keys(wszystkie);
+  if (klucze.length > LIMIT_UKLADOW) {
+    klucze.sort((a, b) => (wszystkie[a].t || 0) - (wszystkie[b].t || 0));
+    for (const k of klucze.slice(0, klucze.length - LIMIT_UKLADOW)) delete wszystkie[k];
+  }
+  data.settings.set('oknaWgEkranow', wszystkie);
+}
 /* Numer stanu zakladek. Pasek dostaje pelna liste tylko wtedy, gdy numer sie
    zmienil od ostatniej wysylki do tego okna (patrz sync). */
 let wersjaZakladek = 1;
@@ -905,9 +932,15 @@ class AppWindow {
       cel = monitory.dopasuj({ x: nb.x + 30, y: nb.y + 30, width: nb.width, height: nb.height }, monitory.ekranOkna(nb));
       maksymalizuj = zrodlo.czyZmaksymalizowane();
     } else {
-      const saved = data.settings.get('windowBounds', null);
+      /* Najpierw miejsce zapamietane dla obecnego ukladu ekranow (patrz
+         miejsceDlaUkladu), potem ostatnie zapamietane w ogole. */
+      const dlaUkladu = miejsceDlaUkladu(monitory.uklad());
+      const saved = dlaUkladu ? dlaUkladu.b : data.settings.get('windowBounds', null);
       cel = saved && monitory.widoczne(saved) ? monitory.dopasuj(saved) : monitory.domyslne();
-      maksymalizuj = !!data.settings.get('windowMaximized', false);
+      maksymalizuj = dlaUkladu ? !!dlaUkladu.m : !!data.settings.get('windowMaximized', false);
+      // To okno stoi tam, gdzie kaza ustawienia: po powrocie monitorow wraca na zapisane miejsce.
+      this._zUstawien = !isPrivate;
+      starttrace.znacznik(`okno: uklad ${monitory.uklad()} zapis ${JSON.stringify(saved)} cel ${JSON.stringify(cel)} maks ${maksymalizuj}${dlaUkladu ? ' (dla ukladu)' : ''}`);
     }
     const opts = {
       x: cel.x,
@@ -942,6 +975,9 @@ class AppWindow {
        Robimy to przed pokazaniem okna, wiec nic nie miga. */
     if (maksymalizuj) this.win.maximize();
     this._zmaksymalizowane = maksymalizuj;
+    // Miejsce tego okna w kazdym ukladzie ekranow, w ktorym stalo (patrz przywrocMiejsce).
+    this._miejsca = new Map([[monitory.uklad(), { b: cel, m: maksymalizuj }]]);
+    this._miejsceCzeka = null;
 
     this.shellView = new WebContentsView({
       webPreferences: {
@@ -1000,7 +1036,15 @@ class AppWindow {
       ostatnioAktywneOkno = this;
       this.scheduleSync(); this.invalidateActiveTab();
     });
-    this.win.on('restore', () => this.invalidateActiveTab());
+    this.win.on('restore', () => {
+      this.invalidateActiveTab();
+      // Monitory wrocily, gdy okno bylo zminimalizowane: miejsce ustawiamy teraz.
+      if (this._miejsceCzeka) {
+        const m = this._miejsceCzeka;
+        this._miejsceCzeka = null;
+        setTimeout(() => this.przywrocMiejsce(m), 60);
+      }
+    });
     // macOS: przesuniecie dwoma palcami po gladziku = wstecz / dalej.
     this.win.on('swipe', (_event, kierunek) => {
       if (kierunek === 'right') this.goBack();
@@ -1230,6 +1274,28 @@ class AppWindow {
     this.layout();
   }
 
+  /* Ustawia okno w miejscu zapamietanym dla obecnego ukladu ekranow (po
+     powrocie monitora). Zminimalizowane okno dostaje je przy przywroceniu. */
+  przywrocMiejsce(miejsce) {
+    try {
+      if (!miejsce || !this.win || this.win.isDestroyed() || this.win.isFullScreen()) return;
+      if (!monitory.widoczne(miejsce.b)) return;
+      if (this.win.isMinimized()) { this._miejsceCzeka = miejsce; return; }
+      const cel = monitory.dopasuj(miejsce.b);
+      const teraz = monitory.normalne(this.win);
+      const maks = this.win.isMaximized();
+      const blisko = (x, y) => x && Math.abs(x.x - y.x) <= 2 && Math.abs(x.y - y.y) <= 2
+        && Math.abs(x.width - y.width) <= 2 && Math.abs(x.height - y.height) <= 2;
+      const tenSamEkran = (monitory.ekranOkna(this.win.getBounds()) || {}).id === (monitory.ekranOkna(cel) || {}).id;
+      // Juz stoi jak trzeba (np. Windows sam odstawil okno na miejsce): nic nie ruszamy.
+      if (miejsce.m ? (maks && tenSamEkran) : (!maks && (blisko(teraz, cel) || blisko(teraz, miejsce.b)))) return;
+      if (maks) this.win.unmaximize();
+      monitory.ustawGranice(this.win, cel);
+      if (miejsce.m) this.win.maximize();
+      this._zmaksymalizowane = !!miejsce.m;
+    } catch (_) {}
+  }
+
   /* Zminimalizowane okno Windows raportuje jako niezmaksymalizowane, nawet gdy
      po przywroceniu wroci na caly ekran. Przy zamknieciu z paska zadan gubilo
      to maksymalizacje - w tym stanie wierzymy zdarzeniom maximize/unmaximize. */
@@ -1239,8 +1305,17 @@ class AppWindow {
 
   rememberBounds(odRazu = true) {
     try {
-      if (this.isPrivate || this.win.isDestroyed()) return;
+      if (this.win.isDestroyed()) return;
+      /* Uklad ekranow wlasnie sie zmienia (monitor zasypia, budzi sie, jest
+         odlaczany): Windows i my przestawiamy okna, a to, co widac w tej
+         chwili, nie jest miejscem wybranym przez uzytkownika. Zapis rusza
+         ponownie, gdy uklad sie uspokoi. */
+      if (Date.now() < zmianaEkranowDo) { if (!odRazu) this._zapamietajPozniej(); return; }
       const zmaksymalizowane = this.czyZmaksymalizowane() && !this.win.isFullScreen();
+      const miejsce = monitory.normalne(this.win);
+      const klucz = monitory.uklad();
+      if (miejsce && monitory.widoczne(miejsce) && !this.win.isFullScreen()) this._miejsca.set(klucz, { b: miejsce, m: zmaksymalizowane });
+      if (this.isPrivate) return;
       /* Flaga "bylo zmaksymalizowane" zapisuje sie zawsze. Pozycje bierzemy
          "normalna" (getNormalBounds) takze u zmaksymalizowanego okna - to
          ona mowi, na KTORYM monitorze okno stoi. Wczesniej przy
@@ -1248,8 +1323,11 @@ class AppWindow {
          zmaksymalizowane na drugim monitorze wracalo po starcie na tym, na
          ktorym ostatnio bylo w normalnym rozmiarze. */
       data.settings.set('windowMaximized', zmaksymalizowane);
-      const nb = monitory.normalne(this.win);
-      if (nb && monitory.widoczne(nb)) data.settings.set('windowBounds', nb);
+      const nb = miejsce;
+      if (nb && monitory.widoczne(nb)) {
+        data.settings.set('windowBounds', nb);
+        zapiszMiejsceDlaUkladu(klucz, { b: nb, m: zmaksymalizowane });
+      }
       if (odRazu) data.settings.flush();
     } catch (_) {}
   }
@@ -1258,7 +1336,6 @@ class AppWindow {
      przy zamykaniu - po awarii czy wylaczeniu komputera okno i tak wraca na
      swoj monitor. Opoznienie, zeby przeciaganie okna nie pisalo co klatke. */
   _zapamietajPozniej() {
-    if (this.isPrivate) return;
     clearTimeout(this._zapisGranic);
     this._zapisGranic = setTimeout(() => this.rememberBounds(false), 1500);
   }
@@ -2734,15 +2811,29 @@ function startDiagnostics() {
    potrzeby przestawiamy je na najblizszy istniejacy ekran. Przy okazji
    przeliczamy uklad (zmiana skali zmienia wymiary w punktach). */
 let monitoryTimer = null;
+let ostatniUklad = null;
 function sprawdzOknaPoZmianieEkranow() {
   clearTimeout(monitoryTimer);
+  // Do konca tej zmiany pozycje okien nie sa zapisywane (patrz rememberBounds).
+  zmianaEkranowDo = Date.now() + 3000;
   // Windows wysyla kilka zdarzen pod rzad i sam jeszcze przesuwa okna -
   // dajemy mu chwile, zanim cokolwiek poprawimy.
   monitoryTimer = setTimeout(() => {
+    const klucz = monitory.uklad();
+    const nowyUklad = klucz !== ostatniUklad;
+    if (nowyUklad) starttrace.znacznik(`ekrany: nowy uklad ${klucz}`);
+    ostatniUklad = klucz;
     for (const w of windows) {
       if (!w.win || w.win.isDestroyed()) continue;
       try {
-        if (!w.win.isFullScreen()) {
+        /* Wrocil uklad ekranow, w ktorym to okno mialo juz swoje miejsce
+           (monitor obudzil sie albo zostal podlaczony z powrotem): okno wraca
+           tam, gdzie stalo. Okno otwarte z ustawien, gdy monitora jeszcze nie
+           bylo, bierze miejsce zapisane dla tego ukladu. */
+        const miejsce = nowyUklad ? (w._miejsca.get(klucz) || (w._zUstawien && !w._miejsca.has(klucz) ? miejsceDlaUkladu(klucz) : null)) : null;
+        if (miejsce && monitory.widoczne(miejsce.b)) {
+          w.przywrocMiejsce(miejsce);
+        } else if (!w.win.isFullScreen()) {
           const nb = monitory.normalne(w.win);
           if (nb && !monitory.widoczne(nb)) {
             const bylo = w.win.isMaximized();
@@ -2762,6 +2853,7 @@ function sprawdzOknaPoZmianieEkranow() {
 }
 
 function startMonitory() {
+  ostatniUklad = monitory.uklad();
   try {
     screen.on('display-removed', sprawdzOknaPoZmianieEkranow);
     screen.on('display-added', sprawdzOknaPoZmianieEkranow);

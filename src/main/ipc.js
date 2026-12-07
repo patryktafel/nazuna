@@ -504,7 +504,7 @@ const handlers = {
     // Licznik z ostatniej minuty jest jeszcze tylko w pamieci - najpierw do ustawien.
     try { data.zapiszLicznikBlokad(); } catch (_) {}
     const zostaw = {};
-    for (const klucz of ['windowBounds', 'windowMaximized', 'restoreSession', 'restoreSessionOkna', 'restoreSessionAktywne',
+    for (const klucz of ['windowBounds', 'windowMaximized', 'oknaWgEkranow', 'restoreSession', 'restoreSessionOkna', 'restoreSessionAktywne',
       'kreatorWersja', 'licznikBlokad', 'migracjaPasskeys']) {
       if (data.settings.data[klucz] !== undefined) zostaw[klucz] = data.settings.data[klucz];
     }

@@ -86,6 +86,17 @@ function domyslne(width = 1280, height = 820) {
   return naSrodku(d.workArea, Math.min(width, d.workArea.width), Math.min(height, d.workArea.height));
 }
 
+/* Podpis ukladu ekranow: polozenie, rozmiar i skala kazdego z nich. Ten sam
+   zestaw monitorow w tym samym ustawieniu daje zawsze ten sam podpis, a
+   odlaczony, uspiony albo przestawiony monitor - inny. Pozycja okna jest
+   pamietana osobno dla kazdego ukladu (patrz window.js). */
+function uklad() {
+  return ekrany()
+    .map((d) => `${d.bounds.x},${d.bounds.y},${d.bounds.width},${d.bounds.height}@${d.scaleFactor}`)
+    .sort()
+    .join('|');
+}
+
 /* setBounds z poprawka na rozne skale ekranow (patrz komentarz na gorze). */
 function ustawGranice(win, b) {
   if (!win || !b) return;
@@ -104,4 +115,4 @@ function normalne(win) {
   try { return win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds(); } catch (_) { return null; }
 }
 
-module.exports = { widoczne, dopasuj, naSrodku, domyslne, ustawGranice, normalne, ekranPunktu, ekranOkna, glowny, ekrany };
+module.exports = { widoczne, dopasuj, naSrodku, domyslne, ustawGranice, normalne, ekranPunktu, ekranOkna, glowny, ekrany, uklad };
