@@ -255,9 +255,13 @@ function pobierz() {
   autoUpdater.downloadUpdate().catch((err) => bladAktualizacji(err));
 }
 
+/* Przycisk "Zainstaluj i uruchom ponownie": po cichu, bez okna instalatora,
+   tak samo jak instalacja przy starcie (zainstalujCicho). Okno instalatora z
+   paskiem postepu nic tu nie daje - nie ma w nim czego wybierac. */
 function zainstaluj() {
   if (!autoUpdater) return;
-  autoUpdater.quitAndInstall(false, true);
+  log('info', 'zainstaluj(): na zadanie, po cichu');
+  autoUpdater.quitAndInstall(true, true);
 }
 
 /* Zamyka Nazune, instaluje po cichu (bez okienka instalatora) i sama
