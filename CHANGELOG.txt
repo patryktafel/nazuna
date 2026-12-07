@@ -1,6 +1,21 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.127 - 7 grudnia 2026
+------------------------
+
+Okno wraca na swoj monitor
+
+- Miejsce okna jest pamietane osobno dla kazdego ukladu ekranow. Wczesniej
+  bylo jedno: gdy zewnetrzny monitor byl uspiony albo odlaczony, okno
+  przechodzilo na pozostaly ekran i to miejsce nadpisywalo zapamietane, wiec
+  po powrocie monitora Nazuna otwierala sie juz na ekranie laptopa.
+- W trakcie zmiany ukladu ekranow (monitor zasypia, budzi sie, jest
+  odlaczany) pozycja okna nie jest zapisywana.
+- Gdy monitor wraca, okno wraca na miejsce, w ktorym stalo w tym ukladzie,
+  takze zmaksymalizowane. Okno zminimalizowane wraca tam po przywroceniu z
+  paska zadan.
+
 0.1.126 - 6 grudnia 2026
 ------------------------
 
