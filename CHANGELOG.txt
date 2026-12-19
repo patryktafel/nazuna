@@ -1,6 +1,20 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.130 - 19 grudnia 2026
+-------------------------
+
+Pobrany plik otwiera sie po kliknieciu w wiersz
+
+- W panelu pobranych w pasku i na stronie "Pobrane" klikniecie w wiersz
+  pobranego pliku (ikona albo nazwa) otwiera ten plik. Wczesniej dzialal
+  tylko maly przycisk po prawej stronie wiersza.
+- Panel w pasku zamyka sie po otwarciu pliku.
+- Gdy pliku nie ma juz na dysku, wiersz pokazuje "Plik usuniety albo
+  przeniesiony" zamiast nie reagowac.
+- Pobieranie w toku, anulowane i nieudane nie otwiera sie po kliknieciu.
+  Przyciski po prawej (otworz, pokaz w folderze, usun z listy) bez zmian.
+
 0.1.129 - 19 grudnia 2026
 -------------------------
 
