@@ -1,6 +1,16 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.131 - 19 grudnia 2026
+-------------------------
+
+Powiadomienie w rogu bez ciemnego prostokata
+
+- W wygladach Washi, Engawa i Satoyama wokol karty powiadomienia w rogu okna
+  (aktualizacja, zablokowane okno, propozycja zapisu hasla) widac bylo pelny
+  prostokat w kolorze tla wygladu, ktory zaslanial fragment strony. Warstwa
+  powiadomien ma teraz przezroczyste tlo w kazdym wygladzie.
+
 0.1.130 - 19 grudnia 2026
 -------------------------
 
