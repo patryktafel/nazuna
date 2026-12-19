@@ -27,18 +27,30 @@ let downloadsCache = [];
 let prevBookmarked = null;
 let prevBookmarkedTabId = null;
 let prevLoading = null;
+let prevLoadbarTab = null;
 let loadbarHideTimer = null;
 
 /* Cienki pasek ladowania pod toolbarem (patrz .loadbar w shell.css). Prawdziwego
-   procentu Chromium nie udostepnia wprost, wiec rosnie "na oko" w petli, a po
-   zakonczeniu doskakuje do konca i znika. */
+   procentu Chromium nie udostepnia wprost, wiec rosnie "na oko" (jeden przebieg,
+   coraz wolniej), a po zakonczeniu doskakuje do konca i znika.
+   Idzie za state.pasek, nie za state.loading: tylko wejscie na nowa strone, do
+   chwili gdy jej dokument jest wczytany. Ramki ladujace sie w srodku gotowej
+   strony go nie ruszaja (patrz Tab.wire() w window.js). */
 function updateLoadbar() {
   const bar = el.loadbar;
   if (!bar) return;
-  const loading = !!state.loading;
-  if (loading === prevLoading) return;
+  const loading = !!state.pasek;
+  const innaKarta = state.activeTabId !== prevLoadbarTab;
+  prevLoadbarTab = state.activeTabId;
+  if (loading === prevLoading && !(innaKarta && loading)) return;
   prevLoading = loading;
   clearTimeout(loadbarHideTimer);
+  if (innaKarta && !loading) {
+    // Przelaczenie na karte, ktora sie nie laduje: pasek znika od razu, bez
+    // doskoku do konca - ten nalezal do poprzedniej karty.
+    bar.classList.remove('active', 'done', 'hide');
+    return;
+  }
   if (loading) {
     bar.classList.remove('done', 'hide');
     void bar.offsetWidth; // wymus restart animacji, gdyby druga nawigacja ruszyla zanim pierwsza dobiegla konca

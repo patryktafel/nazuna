@@ -40,20 +40,24 @@ body.content-fullscreen:not(.expanded) { pointer-events: none; }
    to jeden z tych drobiazgow, po ktorych od razu poznajesz "dopracowana"
    przegladarke. Prawdziwego procentu postepu Chromium nie oddaje wprost,
    wiec przy ladowaniu pasek rosnie "na oko" (patrz @keyframes nizej), a po
-   zakonczeniu doskakuje do konca i znika (patrz updateLoadbar() w shell.js). */
+   zakonczeniu doskakuje do konca i znika (patrz updateLoadbar() w shell.js).
+   Jeden przebieg bez petli: szybko do polowy, potem coraz wolniej, i stoi pod
+   koniec, az strona bedzie gotowa. Zapetlony pasek przy dlugim ladowaniu
+   zaczynal co chwile od lewej. */
 .loadbar {
   position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; z-index: 3;
   background: var(--accent); border-radius: 0 3px 3px 0;
   box-shadow: 0 0 8px var(--accent-ring);
   width: 0; opacity: 0; pointer-events: none;
 }
-.loadbar.active { opacity: 1; animation: loadbarGrow 1.6s cubic-bezier(.2,.6,.3,1) infinite; }
+.loadbar.active { opacity: 1; animation: loadbarGrow 30s linear forwards; }
 .loadbar.done { width: 100%; opacity: 1; transition: width .2s var(--ease), opacity .35s var(--ease) .15s; }
 .loadbar.done.hide { opacity: 0; }
 @keyframes loadbarGrow {
-  0%   { width: 0%; }
-  55%  { width: 68%; }
-  100% { width: 86%; }
+  0%   { width: 0%; animation-timing-function: cubic-bezier(.2,.7,.3,1); }
+  4%   { width: 52%; animation-timing-function: cubic-bezier(.3,.4,.5,1); }
+  20%  { width: 76%; animation-timing-function: cubic-bezier(.3,.3,.6,1); }
+  100% { width: 93%; }
 }
 
 /* Powiadomienie o aktualizacji - karta w prawym gornym rogu, pod paskiem

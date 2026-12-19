@@ -381,6 +381,9 @@ class Tab {
     this.title = lazy ? '' : 'Nowa karta';
     this.favicon = null;
     this.loading = false;
+    // Pasek ladowania pod paskiem adresu: tylko przejscie glownej ramki na nowy
+    // dokument, do chwili gdy ten dokument jest wczytany (patrz wire()).
+    this.pasek = false;
     this.audible = false;
     // Raz ustawione na true juz takie zostaje (patrz media-started-playing
     // nizej) - dzieki temu zapauzowany film nie wyglada dla usypianieCheck()
@@ -465,6 +468,7 @@ class Tab {
     this.wc = null;
     this.sleeping = true;
     this.loading = false;
+    this.pasek = false;
     this.audible = false;
   }
 
@@ -560,7 +564,24 @@ class Tab {
       this._updateSiteAccent();
     });
     wc.on('did-start-loading', () => { this.loading = true; sync(); });
-    wc.on('did-stop-loading', () => { this.loading = false; sync(); });
+    wc.on('did-stop-loading', () => { this.loading = false; this.pasek = false; sync(); });
+    /* Pasek ladowania nie idzie za samym "loading": ten stan obejmuje tez ramki
+       w srodku strony (logowanie, reklamy, widzety), ktore potrafia ladowac sie
+       dlugo albo wcale nie skonczyc, gdy sama strona od dawna jest gotowa. Pasek
+       pokazuje tylko przejscie glownej ramki na nowy dokument i konczy sie, gdy
+       ten dokument jest wczytany (dom-ready). Kolko na karcie i przycisk
+       zatrzymania dalej ida za "loading".
+       dom-ready poprzedniego dokumentu moze przyjsc juz po starcie nastepnej
+       nawigacji, dlatego liczy sie dopiero po jej zatwierdzeniu (did-navigate). */
+    wc.on('did-start-navigation', (ev) => {
+      if (!ev.isMainFrame || ev.isSameDocument) return;
+      this._pasekZatwierdzony = false;
+      if (!this.pasek) { this.pasek = true; sync(); }
+    });
+    wc.on('did-navigate', () => { this._pasekZatwierdzony = true; });
+    wc.on('dom-ready', () => {
+      if (this.pasek && this._pasekZatwierdzony) { this.pasek = false; sync(); }
+    });
     /* Klikniecie w strone (np. skrot na nowej karcie) przenosi systemowy
        fokus do widoku karty, ale samo pole adresu w powloce o tym nie wie -
        jesli bylo akurat aktywne (np. po otwarciu pustej nowej karty, ktora
@@ -692,6 +713,7 @@ class Tab {
     wc.on('before-input-event', (event, input) => this.owner.handleShortcut(event, input));
     wc.on('render-process-gone', (_e, szczegoly) => {
       this.loading = false;
+      this.pasek = false;
       this.audible = false;
       const powod = szczegoly && szczegoly.reason;
       if (powod === 'clean-exit') this.title = 'Karta przestała odpowiadać';
@@ -2238,6 +2260,7 @@ class AppWindow {
       insecure: active && data.settings.get('securityWarningsEnabled', true) ? ((/^http:/i.test(active.displayUrl) && !security.lokalny(host)) || (!active.errorUrl && certyfikaty.wyjatek(active.displayUrl))) : false,
       internal: active ? /^nazuna:/.test(active.displayUrl) : false,
       loading: active ? active.loading : false,
+      pasek: active ? !!active.pasek : false,
       canGoBack: active && !active.wc.isDestroyed() ? moznaWstecz(active.wc) : false,
       canGoForward: active && !active.wc.isDestroyed() ? moznaDalej(active.wc) : false,
       bookmarked: active ? wMenuZakladek(active.displayUrl) : false,

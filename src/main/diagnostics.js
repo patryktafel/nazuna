@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { app } = require('electron');
+const { app, webFrameMain } = require('electron');
 
 /* Diagnostyka zawieszonego ladowania kart - dziennik zdarzen do wylapania
    przerywanego buga "strona laduje sie w nieskonczonosc" (rzadki, znika
@@ -33,6 +33,11 @@ const PROG_ZAWIESZENIA_MS = 20000;
 const SPRAWDZAJ_CO_MS = 5000;
 const PIERSCIEN_LIMIT = 400;
 const ZACHOWAJ_DUMPOW = 30;
+// Szczegoly zawieszonego ladowania (patrz szczegolyLadowania nizej).
+const RAMEK_W_ZRZUCIE = 40;
+const HOSTOW_W_RAMCE = 12;
+const NAWIGACJI_W_TOKU = 200;
+const CZEKAJ_NA_RAMKE_MS = 1500;
 
 const pierscien = [];
 let dumpDir = null;
@@ -128,7 +133,90 @@ function stanWszystkichOkien(windows) {
   return wynik;
 }
 
-function zrzuc(powod, windows) {
+/* Kod pytajacy jedna ramke o jej stan: czy dokument jest wczytany, od kiedy
+   istnieje i na jakie zasoby jeszcze czeka (obrazki, skrypty, arkusze, ramki,
+   ktorych nie ma wsrod zakonczonych pobran). Zwraca same nazwy hostow z
+   licznikiem - bez sciezek i parametrow. Lista zasobow jest przyblizona:
+   przegladarka pamieta ograniczona liczbe zakonczonych pobran. */
+const KOD_STANU = `(() => { try {
+  const host = (u) => { try { return new URL(u, location.href).host || '(inne)'; } catch (_) { return '(inne)'; } };
+  const gotowe = new Set(performance.getEntriesByType('resource').map((e) => e.name));
+  const licz = {};
+  const dodaj = (u) => {
+    if (!u || /^(data|blob|about|javascript):/i.test(u) || gotowe.has(u)) return;
+    const k = host(u); licz[k] = (licz[k] || 0) + 1;
+  };
+  for (const i of document.images) if (!i.complete) dodaj(i.currentSrc || i.src);
+  for (const s of document.querySelectorAll('script[src]')) dodaj(s.src);
+  for (const l of document.querySelectorAll('link[rel~="stylesheet"][href]')) if (!l.sheet) dodaj(l.href);
+  for (const f of document.querySelectorAll('iframe[src]')) dodaj(f.src);
+  const czeka = {};
+  for (const k of Object.keys(licz).sort((a, b) => licz[b] - licz[a]).slice(0, ${HOSTOW_W_RAMCE})) czeka[k] = licz[k];
+  return { stan: document.readyState, od: performance.now(), czeka };
+} catch (e) { return { blad: String((e && e.message) || e).slice(0, 80) }; } })()`;
+
+/* Odpowiedz przychodzi ze strony, wiec nie mozna jej ufac: do zrzutu trafiaja
+   tylko krotkie napisy i liczby, w ograniczonej ilosci. */
+function przesiej(w) {
+  if (!w || typeof w !== 'object') return { blad: 'zla odpowiedz' };
+  if (typeof w.blad === 'string') return { blad: w.blad.slice(0, 80) };
+  const czeka = {};
+  let n = 0;
+  if (w.czeka && typeof w.czeka === 'object') {
+    for (const [host, ile] of Object.entries(w.czeka)) {
+      if (n >= HOSTOW_W_RAMCE) break;
+      if (typeof ile !== 'number' || !Number.isFinite(ile)) continue;
+      czeka[String(host).slice(0, 100)] = ile;
+      n++;
+    }
+  }
+  return {
+    stan: typeof w.stan === 'string' ? w.stan.slice(0, 20) : null,
+    odStartuMs: typeof w.od === 'number' && Number.isFinite(w.od) ? Math.round(w.od) : null,
+    czeka
+  };
+}
+
+function stanRamki(ramka) {
+  const opis = { url: null, glowna: false };
+  // Ramka, ktorej pierwszy dokument jeszcze nie przyszedl, nie ma adresu.
+  try { opis.url = skrocAdres(ramka.url) || '(pusta)'; opis.glowna = !ramka.parent; } catch (_) {}
+  let pytanie;
+  try { pytanie = ramka.executeJavaScript(KOD_STANU).then(przesiej, () => ({ blad: 'odmowa' })); } catch (_) { pytanie = Promise.resolve({ blad: 'odmowa' }); }
+  // Ramka z zawieszonym procesem nie odpowie nigdy - zrzut nie moze na nia czekac.
+  const limit = new Promise((gotowe) => {
+    const zegar = setTimeout(() => gotowe({ blad: 'brak odpowiedzi' }), CZEKAJ_NA_RAMKE_MS);
+    if (zegar.unref) zegar.unref();
+  });
+  return Promise.race([pytanie, limit]).then((w) => ({ ...opis, ...w }));
+}
+
+/* Co dokladnie wisi w karcie, ktora "laduje sie" zbyt dlugo: czy brak pierwszej
+   odpowiedzi serwera, czy glowny dokument, czy tylko ramka w jego srodku, i na
+   ktore hosty czekaja poszczegolne ramki. Sam stan "loading" tego nie mowi, a
+   od tego zalezy, gdzie szukac przyczyny. Okno prywatne: nic (zrzut zostaje na
+   dysku, a ono ma nie zostawiac sladu). */
+async function szczegolyLadowania(tab) {
+  const wc = tab && tab.wc;
+  if (!wc || wc.isDestroyed() || prywatna(tab)) return null;
+  const wynik = { tabId: tab.id, czekaNaOdpowiedz: null, glownaRamkaSieLaduje: null, liczbaRamek: 0, nawigacjeWToku: [], ramki: [] };
+  try { wynik.czekaNaOdpowiedz = wc.isWaitingForResponse(); wynik.glownaRamkaSieLaduje = wc.isLoadingMainFrame(); } catch (_) {}
+  let ramki = [];
+  try { ramki = wc.mainFrame.framesInSubtree || []; } catch (_) {}
+  wynik.liczbaRamek = ramki.length;
+  const zywe = new Set();
+  for (const r of ramki) { try { zywe.add(r.frameTreeNodeId); } catch (_) {} }
+  const teraz = Date.now();
+  for (const [klucz, n] of tab._ramkiWToku || []) {
+    // Ramka usunieta ze strony w trakcie ladowania nie konczy go zdarzeniem.
+    if (!zywe.has(klucz)) continue;
+    wynik.nawigacjeWToku.push({ url: skrocAdres(n.url), glowna: n.glowna, trwaMs: teraz - n.od });
+  }
+  wynik.ramki = await Promise.all(ramki.slice(0, RAMEK_W_ZRZUCIE).map(stanRamki));
+  return wynik;
+}
+
+function zrzuc(powod, windows, dodatki) {
   try {
     const dir = folder();
     const nazwa = `zawieszenie-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
@@ -138,6 +226,7 @@ function zrzuc(powod, windows) {
       wersjaNazuny: app.getVersion(),
       platforma: process.platform,
       pamiec: pamiec(),
+      ...(dodatki || {}),
       okna: stanWszystkichOkien(windows),
       // Historia zdarzen prowadzacych DO tego momentu - to jest najcenniejsza
       // czesc zrzutu, bo pokazuje co dzialo sie chwile PRZED zawieszeniem,
@@ -161,15 +250,41 @@ function sledzKarte(tab) {
     zdarzenie(typ, wpis);
   };
 
+  /* Nawigacje ramek w toku: ktora ramka zaczela ladowac nowy dokument i jeszcze
+     nie skonczyla. Trzymane tylko w pamieci karty i tylko do konca ladowania;
+     do pierscienia nie trafiaja (ciezka strona ma ich setki). */
+  tab._ramkiWToku = new Map();
+  const koniecRamki = (pid, rid) => {
+    try {
+      const ramka = webFrameMain.fromId(pid, rid);
+      if (ramka) tab._ramkiWToku.delete(ramka.frameTreeNodeId);
+    } catch (_) {}
+  };
+  wc.on('did-start-navigation', (ev) => {
+    try {
+      if (ev.isSameDocument || !ev.frame) return;
+      const mapa = tab._ramkiWToku;
+      mapa.set(ev.frame.frameTreeNodeId, { url: ev.url, glowna: !!ev.isMainFrame, od: Date.now() });
+      if (mapa.size > NAWIGACJI_W_TOKU) mapa.delete(mapa.keys().next().value);
+    } catch (_) {}
+  });
+  wc.on('did-frame-finish-load', (_e, _glowna, pid, rid) => koniecRamki(pid, rid));
+  wc.on('did-fail-provisional-load', (_e, _kod, _opis, _url, _glowna, pid, rid) => koniecRamki(pid, rid));
+
   wc.on('did-start-loading', () => { tab._ladowanieOd = Date.now(); znacznik('start-ladowania'); });
   wc.on('did-stop-loading', () => {
     if (tab._ladowanieOd) znacznik('koniec-ladowania', { trwaloMs: Date.now() - tab._ladowanieOd });
     tab._ladowanieOd = null;
+    tab._ramkiWToku.clear();
     zrzuconeDlaLadowania.delete(tab.id);
   });
   wc.on('did-navigate', (_e, url) => znacznik('nawigacja', { url }));
-  wc.on('did-navigate-in-page', (_e, url) => znacznik('nawigacja-w-stronie', { url }));
-  wc.on('did-fail-load', (_e, code, description) => znacznik('blad-ladowania', { code, description }));
+  // Zdarzenie przychodzi tez z ramek w srodku strony - wtedy z dopiskiem.
+  wc.on('did-navigate-in-page', (_e, url, glowna) => znacznik('nawigacja-w-stronie', glowna ? { url } : { url, ramka: true }));
+  wc.on('did-fail-load', (_e, code, description, _url, glowna, pid, rid) => {
+    znacznik('blad-ladowania', glowna ? { code, description } : { code, description, ramka: true });
+    koniecRamki(pid, rid);
+  });
   // unresponsive/responsive to najbardziej bezposredni sygnal, jaki Chromium
   // w ogole daje o zawieszonym procesie renderujacym (glowny watek strony
   // przestal odpowiadac na wewnetrzne pingi) - jesli zglaszany przez
@@ -207,7 +322,11 @@ function start(pobierzOkna) {
         if (trwa > PROG_ZAWIESZENIA_MS && !zrzuconeDlaLadowania.has(t.id)) {
           zrzuconeDlaLadowania.add(t.id);
           zdarzenie('podejrzenie-zawieszenia', { tabId: t.id, url: w.isPrivate ? UKRYTE : skrocAdres(t.url), trwaMs: trwa });
-          zrzuc('stuck-loading', windows);
+          // Najpierw pytanie do ramek karty (z limitem czasu), potem zrzut.
+          Promise.resolve().then(() => szczegolyLadowania(t)).then(
+            (ladowanie) => zrzuc('stuck-loading', windows, ladowanie ? { ladowanie } : null),
+            () => zrzuc('stuck-loading', windows)
+          );
         }
       }
     }
