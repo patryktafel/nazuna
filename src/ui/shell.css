@@ -537,6 +537,9 @@ body:not(.expanded) #layer { pointer-events: none; }
 .dl-head .btn + .btn { margin-left: 6px; }
 .dl-item { display: flex; gap: 10px; padding: 9px 8px; border-radius: 9px; align-items: center; }
 .dl-item:hover { background: rgba(var(--tint), 0.05); }
+/* Pobrany plik: klikniecie w wiersz go otwiera. */
+.dl-item.dl-klik { cursor: pointer; }
+.dl-item.dl-klik:hover { background: rgba(var(--tint), 0.08); }
 .dl-icon {
   width: 32px; height: 32px; border-radius: 8px; flex: none; display: flex;
   align-items: center; justify-content: center; background: var(--surface-3); color: var(--text-dim);

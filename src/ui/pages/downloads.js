@@ -2,7 +2,7 @@ const page = document.getElementById('page');
 let items = [];
 
 function stateLabel(d) {
-  if (d.state === 'completed') return bytes(d.total);
+  if (d.state === 'completed') return d.brak ? 'Plik usunięty albo przeniesiony' : bytes(d.total);
   if (d.state === 'progressing') return `${bytes(d.received)} z ${d.total ? bytes(d.total) : '?'}${d.speed ? ` - ${bytes(d.speed)}/s` : ''}`;
   if (d.state === 'paused') return 'Wstrzymane';
   if (d.state === 'interrupted') return 'Przerwane';
@@ -17,7 +17,8 @@ function render() {
       const stoi = d.state === 'paused' || d.state === 'interrupted';
       const running = d.state === 'progressing' || stoi;
       // data-stan i klasy dl-icon/dl-bar tylko do wygladu (styl w downloads.html).
-      return `<div class="list-item" data-row="${d.id}" data-stan="${esc(d.state)}">
+      // Pobrany plik: klikniecie w wiersz go otwiera (data-act na wierszu).
+      return `<div class="list-item" data-row="${d.id}" data-stan="${esc(d.state)}"${d.state === 'completed' ? ` data-act="open" data-id="${d.id}"` : ''}>
         <div class="dl-icon">${iconSvg(d.state === 'completed' ? 'file' : 'download')}</div>
         <div class="main">
           <div class="name">${esc(d.filename)}</div>
@@ -49,9 +50,18 @@ function render() {
   });
 }
 
+let ostatnieOtwarcie = { id: null, t: 0 };
 page.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
+  if (b.classList.contains('list-item')) {
+    // Wiersz otwiera plik, ale nie odstep miedzy przyciskami ani zaznaczanie
+    // nazwy mysza; drugi klik dwukliku nie otwiera pliku drugi raz.
+    if (e.target.closest('.acts') || String(getSelection())) return;
+    const teraz = Date.now();
+    if (ostatnieOtwarcie.id === b.dataset.id && teraz - ostatnieOtwarcie.t < 1000) return;
+    ostatnieOtwarcie = { id: b.dataset.id, t: teraz };
+  }
   items = await api.invoke('downloads.control', { id: b.dataset.id, action: b.dataset.act });
   render();
 });

@@ -358,11 +358,22 @@ function control(id, action, zPrywatnymi = false) {
     case 'resume': if (item && item.canResume()) item.resume(); break;
     case 'cancel': if (item) item.cancel(); break;
     case 'open':
-      if (record && record.savePath && fs.existsSync(record.savePath)) shell.openPath(record.savePath);
+    case 'folder': {
+      if (!record || !record.savePath) break;
+      /* Plik mogl zostac usuniety albo przeniesiony po pobraniu. Wtedy wpis
+         dostaje znacznik "brak", zeby lista mogla to pokazac zamiast milczec
+         po kliknieciu. Sprawdzane tylko przy probie otwarcia; gdy plik wroci,
+         znacznik znika. */
+      const jest = fs.existsSync(record.savePath);
+      if (jest === !!record.brak) {
+        if (jest) delete record.brak; else record.brak = true;
+        if (!prywatne.includes(record)) data.downloadsStore.save();
+      }
+      if (!jest) break;
+      if (action === 'open') shell.openPath(record.savePath);
+      else shell.showItemInFolder(record.savePath);
       break;
-    case 'folder':
-      if (record && record.savePath && fs.existsSync(record.savePath)) shell.showItemInFolder(record.savePath);
-      break;
+    }
     case 'remove':
       // Trwajace pobranie znika z listy dopiero po anulowaniu - inaczej
       // dalej by sie sciagalo, tylko bez zadnej mozliwosci zatrzymania.

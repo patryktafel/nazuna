@@ -1926,8 +1926,17 @@ function downloadsPanel() {
   node.addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]');
     if (act) {
+      // Caly wiersz pobranego pliku otwiera go po kliknieciu (jak w Firefoksie
+      // i Chrome), ale nie odstep miedzy przyciskami po prawej.
+      if (act.classList.contains('dl-item') && e.target.closest('.dl-actions')) return;
       if (act.dataset.act === 'clear') downloadsCache = await api.invoke('downloads.clear');
       else downloadsCache = await api.invoke('downloads.control', { id: act.dataset.dl, action: act.dataset.act });
+      // Po otwarciu pliku panel sie zamyka. Zostaje, gdy pliku juz nie ma -
+      // wiersz pokazuje wtedy, ze zostal usuniety albo przeniesiony.
+      if (act.dataset.act === 'open') {
+        const wpis = (downloadsCache || []).find((d) => String(d.id) === act.dataset.dl);
+        if (wpis && !wpis.brak) { renderToolbar(); closePopover(); return; }
+      }
       refreshDownloadsPanel(node);
       renderToolbar();
       return;
@@ -1972,14 +1981,14 @@ function downloadRow(d) {
   const done = d.state === 'completed';
   const pct = d.total ? Math.min(100, Math.round((d.received / d.total) * 100)) : 0;
   const meta = done
-    ? bytes(d.total)
+    ? (d.brak ? 'Plik usunięty albo przeniesiony' : bytes(d.total))
     : d.state === 'progressing'
       ? `${bytes(d.received)} z ${d.total ? bytes(d.total) : '?'}${d.speed ? ` - ${bytes(d.speed)}/s` : ''}`
       : d.state === 'paused' ? 'Wstrzymane'
         : d.state === 'interrupted' ? 'Przerwane'
           : d.state === 'cancelled' ? 'Anulowane' : 'Nie udało się pobrać';
   const stoi = d.state === 'paused' || d.state === 'interrupted';
-  return `<div class="dl-item">
+  return `<div class="dl-item${done ? ' dl-klik' : ''}"${done ? ` data-act="open" data-dl="${d.id}"` : ''}>
     <div class="dl-icon">${iconSvg(done ? 'file' : 'download')}</div>
     <div class="dl-body">
       <div class="dl-name" title="${escapeHtml(d.filename)}">${escapeHtml(d.filename)}</div>
