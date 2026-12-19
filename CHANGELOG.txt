@@ -1,6 +1,23 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.129 - 19 grudnia 2026
+-------------------------
+
+Spokojniejszy pasek ladowania
+
+- Pasek ladowania pod paskiem adresu pokazuje sie tylko przy wejsciu na nowa
+  strone i konczy sie, gdy strona jest wczytana. Wczesniej szedl takze wtedy,
+  gdy cos ladowalo sie w srodku gotowej strony (okienko logowania, reklama,
+  widzet), i przy dlugim ladowaniu w kolko zaczynal od lewej.
+- Pasek idzie raz: szybko do polowy, potem coraz wolniej, bez zaczynania od
+  nowa. Po przelaczeniu na karte, ktora sie nie laduje, znika od razu.
+- Kolko na karcie i przycisk zatrzymania dzialaja jak dotad: pokazuja pelne
+  ladowanie strony razem z jej ramkami.
+- Zapis diagnostyczny zbyt dlugiego ladowania (folder diagnostyka) mowi teraz,
+  co dokladnie czeka: odpowiedz serwera, sama strona czy ramka w jej srodku.
+  Zapisywane sa same nazwy serwerow, a okno prywatne jest pomijane.
+
 0.1.128 - 7 grudnia 2026
 ------------------------
 
