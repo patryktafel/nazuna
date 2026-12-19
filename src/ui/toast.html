@@ -14,7 +14,10 @@
      main/window.js). Powiadomienie stoi tu w zwyklym ukladzie, a proces
      glowny dopasowuje rozmiar warstwy do niego - poza nim nic nie
      zaslania strony. Margines zostawia miejsce na cien karty. */
-  html, body { margin: 0; overflow: hidden; }
+  /* Tlo zawsze przezroczyste. Washi, Engawa i Satoyama daja pelne tlo kazdemu
+     <body> bez #chrome (regula dla stron programu), a ta warstwa tez go nie
+     ma - bez tego wokol karty stal pelny prostokat w kolorze tla wygladu. */
+  html, body { margin: 0; overflow: hidden; background: transparent !important; }
   #slot { display: inline-block; padding: 8px 14px 22px 22px; }
   #slot:empty { padding: 0; }
   /* Cien mniejszy niz w menu paska: musi zmiescic sie w marginesie warstwy,
