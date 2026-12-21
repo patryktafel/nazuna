@@ -1,6 +1,24 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.132 - 21 grudnia 2026
+-------------------------
+
+Ustawienia podzielone na dzialy
+
+- Strona Ustawien ma po lewej liste dzialow, a na srodku pokazuje tylko
+  wybrany: Ogolne, Wyglad, Wyszukiwanie, Prywatnosc, Bezpieczenstwo, Hasla,
+  Zgody stron, Zakladki, Zaawansowane. Wczesniej byla to jedna dluga strona.
+- Lista dzialow stoi w miejscu przy przewijaniu, a w waskim oknie przechodzi
+  nad tresc. Wybrany dzial jest w adresie strony, wiec odswiezenie wraca w to
+  samo miejsce. Pod dzialami sa odnosniki do stron Rozszerzenia i O Nazunie.
+- Zapamietane zgody stron maja wlasny dzial z wyszukiwaniem po nazwie strony
+  albo rodzaju zgody. Liczba zgod i przycisk "Usun wszystkie" sa na gorze.
+- Kilka ustawien zmienilo miejsce: kolor dopasowany do strony jest w
+  Wygladzie, czyszczenie danych przegladania w Prywatnosci, sprawdzanie
+  pisowni w Ogolnych, przelacznik rozszerzen w Zaawansowanych. Zadne
+  ustawienie nie zostalo usuniete.
+
 0.1.131 - 19 grudnia 2026
 -------------------------
 
