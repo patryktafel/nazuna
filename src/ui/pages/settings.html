@@ -17,7 +17,40 @@
 .card > h2 > .ust-ikona { display: none; }
 .accent-dot { width: 24px; height: 24px; border-radius: 50%; background: var(--kolor); border: 2px solid transparent; cursor: pointer; }
 .accent-dot.wybrana { border-color: var(--text); }
-.ust-zgody { max-height: 372px; overflow-y: auto; }
+
+/* Uklad strony: dzialy po lewej, tresc wybranego dzialu na srodku (jak w Firefoksie
+   i Chrome). Lista dzialow stoi w miejscu przy przewijaniu dlugiego dzialu.
+   Kolory tylko ze zmiennych motywu, wiec dziala w kazdym wygladzie. */
+.page.ust-strona { max-width: 1120px; }
+.ust-uklad { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 30px; align-items: start; }
+.ust-nav { position: sticky; top: 78px; display: flex; flex-direction: column; gap: 2px; max-height: calc(100vh - 100px); overflow-y: auto; }
+.ust-poz {
+  all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 11px; width: 100%;
+  padding: 9px 12px; border-radius: 9px; font-size: 13px; color: var(--text-dim); cursor: pointer;
+}
+.ust-poz .icon { width: 16px; height: 16px; flex: none; }
+.ust-poz span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ust-poz:hover { background: rgba(var(--tint), 0.05); color: var(--text); }
+.ust-poz.wybrana { background: var(--accent-dim); color: var(--text); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
+.ust-poz.wybrana .icon { color: var(--accent-strong); }
+.ust-poz:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: -2px; }
+.ust-poz-link { font-size: 12.5px; }
+.ust-nav-kreska { height: 1px; background: var(--border); margin: 10px 8px; flex: none; }
+.ust-tresc { min-width: 0; }
+/* Wyszukiwanie w zapamietanych zgodach: pole na cala szerokosc karty. Bez
+   type="search": nocne wyglady zdejmuja z takich pol tlo i ramke (styl pola
+   na nowej karcie), a tu pole ma wygladac jak pozostale w Ustawieniach. */
+.ust-zgody-szukaj .ctl { flex: 1; }
+.ust-zgody-szukaj .field { width: 100%; }
+
+/* Waskie okno: dzialy jako rzad przyciskow nad trescia. */
+@media (max-width: 800px) {
+  .ust-uklad { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .ust-nav { position: static; flex-direction: row; flex-wrap: wrap; gap: 6px; max-height: none; overflow: visible; }
+  .ust-poz { width: auto; padding: 7px 12px; }
+  .ust-poz.wybrana { box-shadow: inset 0 0 0 1px var(--accent-ring); }
+  .ust-nav-kreska { display: none; }
+}
 
 /* ------------------------------------ Lawendowa mgla: Ustawienia (etap 5)
    Wspolne szklo kart, wiersze i kontrolki sa w pages.css i theme.css. Tu tylko
@@ -32,6 +65,13 @@
   color: var(--accent-strong); background: var(--accent-dim);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
 }
+
+/* Lista dzialow: pigulki jak reszta kontrolek tego wygladu. */
+:root[data-motyw="mgla"] .ust-uklad { gap: 34px; }
+:root[data-motyw="mgla"] .ust-nav { top: 92px; gap: 4px; }
+:root[data-motyw="mgla"] .ust-poz { padding: 10px 16px; border-radius: 999px; font-size: 13.5px; }
+:root[data-motyw="mgla"] .ust-poz.wybrana { box-shadow: inset 0 0 0 1px var(--accent-ring); }
+:root[data-motyw="mgla"] .ust-poz-link { font-size: 13px; }
 
 /* Dlugie opisy czytaja sie lepiej w wezszej kolumnie. */
 :root[data-motyw="mgla"] .row { min-height: 64px; }

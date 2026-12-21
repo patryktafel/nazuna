@@ -1,5 +1,58 @@
 const page = document.getElementById('page');
+page.classList.add('ust-strona');
 let cfg = null;
+
+/* Dzialy ustawien: lista po lewej, tresc wybranego dzialu na srodku, tak jak w
+   Firefoksie i Chrome. Wszystkie dzialy sa w dokumencie naraz, a widac jeden
+   (reszta ma atrybut hidden) - przelaczenie nie przebudowuje strony.
+   Wybrany dzial jest w adresie (nazuna://settings#wyglad), wiec odswiezenie
+   strony i link do konkretnego dzialu trafiaja w to samo miejsce.
+   Czwarte pole: dzialu nie ma w oknie prywatnym. */
+const DZIALY = [
+  ['ogolne', 'Ogólne', 'home'],
+  ['wyglad', 'Wygląd', 'flower'],
+  ['wyszukiwanie', 'Wyszukiwanie', 'search'],
+  ['prywatnosc', 'Prywatność', 'shield'],
+  ['bezpieczenstwo', 'Bezpieczeństwo', 'alert'],
+  ['hasla', 'Hasła', 'lock', true],
+  ['zgody', 'Zgody stron', 'check', true],
+  ['zakladki', 'Zakładki', 'bookmark', true],
+  ['zaawansowane', 'Zaawansowane', 'code']
+];
+function dzialy() { return DZIALY.filter((d) => !(d[3] && cfg && cfg.prywatne)); }
+function dzialZAdresu() {
+  let h = '';
+  try { h = decodeURIComponent(location.hash.slice(1)); } catch (_) {}
+  return dzialy().some((d) => d[0] === h) ? h : 'ogolne';
+}
+let dzial = 'ogolne';
+
+function pokazDzial(id, doAdresu) {
+  dzial = dzialy().some((d) => d[0] === id) ? id : 'ogolne';
+  page.querySelectorAll('.ust-dzial').forEach((s) => { s.hidden = s.dataset.dzial !== dzial; });
+  page.querySelectorAll('.ust-poz[data-dzial]').forEach((b) => {
+    const wybrana = b.dataset.dzial === dzial;
+    b.classList.toggle('wybrana', wybrana);
+    if (wybrana) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  // replaceState, nie zwykla zmiana hasha: przycisk Wstecz ma wyjsc z Ustawien,
+  // a nie cofac po kolei wszystkie klikniete dzialy.
+  if (doAdresu && location.hash.slice(1) !== dzial) history.replaceState(null, '', `#${dzial}`);
+}
+window.addEventListener('hashchange', () => pokazDzial(dzialZAdresu(), false));
+
+function nawigacja() {
+  return `<nav class="ust-nav" aria-label="Działy ustawień">
+    ${dzialy().map(([id, nazwa, ikona]) => `<button class="ust-poz${id === dzial ? ' wybrana' : ''}" data-dzial="${id}"${id === dzial ? ' aria-current="page"' : ''}>${iconSvg(ikona)}<span>${esc(nazwa)}</span></button>`).join('')}
+    <div class="ust-nav-kreska"></div>
+    <button class="ust-poz ust-poz-link" data-idz="nazuna://extensions">${iconSvg('puzzle')}<span>Rozszerzenia</span></button>
+    <button class="ust-poz ust-poz-link" data-idz="nazuna://about">${iconSvg('info')}<span>O Nazunie</span></button>
+  </nav>`;
+}
+function sekcja(id, tresc) {
+  if (!dzialy().some((d) => d[0] === id)) return '';
+  return `<section class="ust-dzial" data-dzial="${id}"${id === dzial ? '' : ' hidden'}>${tresc}</section>`;
+}
 
 /* System, na ktorym dziala Nazuna - do tekstow typu "Jak w Windows". */
 const PLATFORMA = window.nazuna && window.nazuna.platform;
@@ -170,26 +223,32 @@ document.addEventListener('visibilitychange', () => {
     zgody = l || []; render();
   }).catch(() => {});
 });
+/* Lista zgod moze urosnac, dlatego ma wlasny dzial, wyszukiwanie i podsumowanie
+   z przyciskiem "Usun wszystkie" na gorze, a nie pod ostatnim wierszem. */
+let zgodyFiltr = '';
+function wierszeZgod() {
+  if (zgody === null) return '<div class="row"><div class="body"><div class="sub">Wczytuję...</div></div></div>';
+  if (!zgody.length) return '<div class="row"><div class="body"><div class="title">Brak zapamiętanych zgód</div><div class="sub">Pojawią się tutaj, gdy przy pytaniu strony zostanie zaznaczone zapamiętanie wyboru</div></div></div>';
+  const szukane = zgodyFiltr.trim().toLowerCase();
+  const pasujace = zgody.map((z, nr) => ({ z, nr, o: opisZgody(z) }))
+    .filter(({ o }) => !szukane || o.strona.toLowerCase().includes(szukane) || o.tekst.toLowerCase().includes(szukane));
+  if (!pasujace.length) return '<div class="row"><div class="body"><div class="sub">Żadna zapamiętana zgoda nie pasuje do wpisanego tekstu</div></div></div>';
+  return pasujace.map(({ z, nr, o }) => `<div class="row">
+      <div class="body"><div class="title">${esc(o.strona)}</div><div class="sub">${esc(o.tekst)} · <b>${z.wartosc === 'allow' ? 'dozwolone' : 'zablokowane'}</b></div></div>
+      <div class="ctl"><button class="btn" data-zgoda="${nr}">Usuń</button></div>
+    </div>`).join('');
+}
 function kartaZgod() {
   if (cfg.prywatne) return '';
-  let wiersze;
-  if (zgody === null) wiersze = '<div class="row"><div class="body"><div class="sub">Wczytuję...</div></div></div>';
-  else if (!zgody.length) wiersze = '<div class="row"><div class="body"><div class="title">Brak zapamiętanych zgód</div><div class="sub">Pojawią się tutaj, gdy przy pytaniu strony zostanie zaznaczone zapamiętanie wyboru</div></div></div>';
-  else wiersze = `<div class="ust-zgody">${zgody.map((z, nr) => {
-    const o = opisZgody(z);
-    return `<div class="row">
-        <div class="body"><div class="title">${esc(o.strona)}</div><div class="sub">${esc(o.tekst)} · <b>${z.wartosc === 'allow' ? 'dozwolone' : 'zablokowane'}</b></div></div>
-        <div class="ctl"><button class="btn" data-zgoda="${nr}">Usuń</button></div>
-      </div>`;
-  }).join('')}</div>
-    <div class="row">
-      <div class="body"><div class="title">Wszystkie zapamiętane zgody</div><div class="sub">Zapisanych wyborów: ${zgody.length}</div></div>
-      <div class="ctl"><button class="btn danger" id="usunZgody">Usuń wszystkie</button></div>
-    </div>`;
+  const ile = zgody ? zgody.length : 0;
   return `<div class="card" id="kartaZgod">
-      ${naglowek('lock', 'Zapamiętane zgody stron')}
-      ${wiersze}
-      <div class="hint">Wybory zapamiętane przy pytaniach stron: kamera, powiadomienia, lokalizacja, sieć lokalna, otwieranie programów, wejście mimo błędu certyfikatu. Po usunięciu strona zapyta ponownie.</div>
+      ${naglowek('check', 'Zapamiętane zgody stron')}
+      <div class="row">
+        <div class="body"><div class="title">Zapisanych wyborów: ${ile}</div><div class="sub">Wybory zapamiętane przy pytaniach stron: kamera, powiadomienia, lokalizacja, sieć lokalna, otwieranie programów, wejście mimo błędu certyfikatu. Po usunięciu strona zapyta ponownie</div></div>
+        <div class="ctl"><button class="btn danger" id="usunZgody" ${ile ? '' : 'disabled'}>Usuń wszystkie</button></div>
+      </div>
+      ${ile ? `<div class="row ust-zgody-szukaj"><div class="ctl"><input class="field" id="zgodySzukaj" placeholder="Szukaj strony albo rodzaju zgody" aria-label="Szukaj w zapamiętanych zgodach" value="${esc(zgodyFiltr)}" spellcheck="false"></div></div>` : ''}
+      <div id="zgodyLista">${wierszeZgod()}</div>
     </div>`;
 }
 
@@ -200,7 +259,14 @@ function render() {
   const pisane = akt && akt.matches(POLE_TEKSTOWE)
     ? { key: akt.dataset.key, value: akt.value, start: akt.selectionStart, end: akt.selectionEnd }
     : null;
-  page.innerHTML = head('Ustawienia', 'settings') + `
+  // To samo dla pola wyszukiwania zgod.
+  const szukalem = akt && akt.id === 'zgodySzukaj' ? { start: akt.selectionStart, end: akt.selectionEnd } : null;
+  const lista = (opcje, wybrana) => opcje.map(([wartosc, nazwa]) => `<option value="${wartosc}" ${wybrana === wartosc ? 'selected' : ''}>${esc(nazwa)}</option>`).join('');
+  const pora = (klucz) => (v[klucz] === 'dzien' || v[klucz] === 'noc' ? v[klucz] : 'auto');
+  const PORY = [['auto', 'Automatycznie'], ['dzien', 'Dzień'], ['noc', 'Noc']];
+  const wygladMgla = v.wyglad !== 'klasyczny' && v.wyglad !== 'washi' && v.wyglad !== 'engawa' && v.wyglad !== 'satoyama';
+
+  const ogolne = `
     <div class="card" id="defaultBrowserCard">
       ${naglowek('globe', 'Domyślna przeglądarka')}
       <div class="row">
@@ -208,68 +274,55 @@ function render() {
         <div class="ctl"><button class="btn" id="setDefaultBrowser">Ustaw jako domyślną</button></div>
       </div>
     </div>
-    ${kartaImportu()}
     <div class="card">
-      ${naglowek('search', 'Wyszukiwanie i start')}
-      <div class="row">
-        <div class="body"><div class="title">Wyszukiwarka</div><div class="sub">Używana w pasku adresu i na nowej karcie</div></div>
-        <div class="ctl"><select class="field" data-key="searchEngine" style="width:180px">
-          ${Object.entries(cfg.engines).map(([k, e]) => `<option value="${k}" ${v.searchEngine === k ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}
-        </select></div>
-      </div>
+      ${naglowek('home', 'Uruchamianie')}
       <div class="row">
         <div class="body"><div class="title">Po uruchomieniu</div><div class="sub">Co ma się otworzyć przy starcie przeglądarki</div></div>
         <div class="ctl"><select class="field" data-key="startup" style="width:200px">
-          <option value="newtab" ${v.startup === 'newtab' ? 'selected' : ''}>Nowa karta</option>
-          <option value="homepage" ${v.startup === 'homepage' ? 'selected' : ''}>Strona startowa</option>
-          <option value="restore" ${v.startup === 'restore' ? 'selected' : ''}>Karty z poprzedniej sesji</option>
+          ${lista([['newtab', 'Nowa karta'], ['homepage', 'Strona startowa'], ['restore', 'Karty z poprzedniej sesji']], v.startup)}
         </select></div>
       </div>
       <div class="row">
         <div class="body"><div class="title">Strona startowa</div><div class="sub">Otwierana przyciskiem domku</div></div>
         <div class="ctl"><input class="field" data-key="homepage" value="${esc(v.homepage)}" style="width:280px" spellcheck="false"></div>
       </div>
-      ${toggleRow('showSuggestions', 'Podpowiedzi wyszukiwania', 'Pobiera propozycje z wyszukiwarki podczas pisania w pasku adresu')}
     </div>
+    <div class="card">
+      ${naglowek('download', 'Pobieranie')}
+      <div class="row">
+        <div class="body"><div class="title">Folder pobierania</div><div class="sub">${esc(cfg.downloadDir)}</div></div>
+        <div class="ctl"><button class="btn" id="chooseDir">Zmień</button></div>
+      </div>
+      ${toggleRow('askWhereToSave', 'Pytaj gdzie zapisać każdy plik', 'Zamiast zapisywać od razu do folderu powyżej')}
+    </div>
+    <div class="card">
+      ${naglowek('file', 'Pisanie')}
+      ${toggleRow('spellcheckEnabled', 'Sprawdzanie pisowni', 'Podkreśla literówki w polach tekstowych. Domyślnie wyłączone - każda otwarta karta trzyma wtedy własny słownik w pamięci. Zmiana działa od nowej karty')}
+    </div>`;
 
+  const wyglad = `
     <div class="card">
       ${naglowek('flower', 'Wygląd')}
       <div class="row">
         <div class="body"><div class="title">Wygląd przeglądarki</div>
           <div class="sub">Lawendowa mgła to nowy wygląd Nazuny, Washi to japoński ogród sakury za dnia i nocą, Engawa to ogród widziany z werandy, też za dnia i nocą. Satoyama to wioska pod górą Fuji: dzień i wieczorny festyn. Klasyczny to wygląd sprzed zmiany</div></div>
         <div class="ctl"><select class="field" data-key="wyglad" style="width:170px">
-          <option value="mgla" ${v.wyglad !== 'klasyczny' && v.wyglad !== 'washi' && v.wyglad !== 'engawa' && v.wyglad !== 'satoyama' ? 'selected' : ''}>Lawendowa mgła</option>
-          <option value="washi" ${v.wyglad === 'washi' ? 'selected' : ''}>Washi</option>
-          <option value="engawa" ${v.wyglad === 'engawa' ? 'selected' : ''}>Engawa</option>
-          <option value="satoyama" ${v.wyglad === 'satoyama' ? 'selected' : ''}>Satoyama</option>
-          <option value="klasyczny" ${v.wyglad === 'klasyczny' ? 'selected' : ''}>Klasyczny</option>
+          ${lista([['mgla', 'Lawendowa mgła'], ['washi', 'Washi'], ['engawa', 'Engawa'], ['satoyama', 'Satoyama'], ['klasyczny', 'Klasyczny']], wygladMgla ? 'mgla' : v.wyglad)}
         </select></div>
       </div>
       ${v.wyglad === 'washi' ? `<div class="row">
         <div class="body"><div class="title">Pora Washi</div><div class="sub">Dzień to jasny papier, noc to czerń ze świecącą sakurą. Automatycznie przełącza się razem ze słońcem i księżycem na pasku</div></div>
-        <div class="ctl"><select class="field" data-key="washiTryb" style="width:170px">
-          <option value="auto" ${v.washiTryb !== 'dzien' && v.washiTryb !== 'noc' ? 'selected' : ''}>Automatycznie</option>
-          <option value="dzien" ${v.washiTryb === 'dzien' ? 'selected' : ''}>Dzień</option>
-          <option value="noc" ${v.washiTryb === 'noc' ? 'selected' : ''}>Noc</option>
-        </select></div>
+        <div class="ctl"><select class="field" data-key="washiTryb" style="width:170px">${lista(PORY, pora('washiTryb'))}</select></div>
       </div>` : ''}
       ${v.wyglad === 'satoyama' ? `<div class="row">
         <div class="body"><div class="title">Pora Satoyamy</div><div class="sub">Dzień to wioska w słońcu, noc to wieczorny festyn z lampionami. Automatycznie przełącza się razem ze słońcem i księżycem na pasku</div></div>
-        <div class="ctl"><select class="field" data-key="satoyamaTryb" style="width:170px">
-          <option value="auto" ${v.satoyamaTryb !== 'dzien' && v.satoyamaTryb !== 'noc' ? 'selected' : ''}>Automatycznie</option>
-          <option value="dzien" ${v.satoyamaTryb === 'dzien' ? 'selected' : ''}>Dzień</option>
-          <option value="noc" ${v.satoyamaTryb === 'noc' ? 'selected' : ''}>Noc</option>
-        </select></div>
+        <div class="ctl"><select class="field" data-key="satoyamaTryb" style="width:170px">${lista(PORY, pora('satoyamaTryb'))}</select></div>
       </div>` : ''}
       ${v.wyglad === 'engawa' ? `<div class="row">
         <div class="body"><div class="title">Pora Engawy</div><div class="sub">Dzień to ogród w słońcu, noc to ogród przy księżycu. Automatycznie przełącza się razem ze słońcem i księżycem na pasku</div></div>
-        <div class="ctl"><select class="field" data-key="engawaTryb" style="width:170px">
-          <option value="auto" ${v.engawaTryb !== 'dzien' && v.engawaTryb !== 'noc' ? 'selected' : ''}>Automatycznie</option>
-          <option value="dzien" ${v.engawaTryb === 'dzien' ? 'selected' : ''}>Dzień</option>
-          <option value="noc" ${v.engawaTryb === 'noc' ? 'selected' : ''}>Noc</option>
-        </select></div>
+        <div class="ctl"><select class="field" data-key="engawaTryb" style="width:170px">${lista(PORY, pora('engawaTryb'))}</select></div>
       </div>` : ''}
-      ${v.wyglad !== 'klasyczny' && v.wyglad !== 'washi' && v.wyglad !== 'engawa' && v.wyglad !== 'satoyama' ? `<div class="row">
+      ${wygladMgla ? `<div class="row">
         <div class="body"><div class="title">Kolory tła</div><div class="sub">Miękkie plamy koloru za paskiem i na nowej karcie</div></div>
         <div class="ctl">${KOLORY_MGLY.map(([id, nazwa, kolor]) => `
           <button class="accent-dot ust-mgla-kolor${(v.mglaKolory || 'lawenda') === id ? ' wybrana' : ''}" data-mgla-kolory="${id}" title="${nazwa}" aria-label="${nazwa}" aria-pressed="${(v.mglaKolory || 'lawenda') === id}" style="--kolor:${kolor}"></button>`).join('')}
@@ -279,30 +332,83 @@ function render() {
         <div class="body"><div class="title">Motyw</div>
           <div class="sub">Jasny ma osobno dobrane kolory, nie jest odwróconym ciemnym</div></div>
         <div class="ctl"><select class="field" data-key="theme" style="width:170px">
-          <option value="dark" ${v.theme !== 'light' && v.theme !== 'system' ? 'selected' : ''}>Ciemny</option>
-          <option value="light" ${v.theme === 'light' ? 'selected' : ''}>Jasny</option>
-          <option value="system" ${v.theme === 'system' ? 'selected' : ''}>Jak w systemie</option>
+          ${lista([['dark', 'Ciemny'], ['light', 'Jasny'], ['system', 'Jak w systemie']], v.theme === 'light' || v.theme === 'system' ? v.theme : 'dark')}
         </select></div>
       </div>
       <!-- Wybor "Kolor akcentu" usuniety (decyzja uzytkownika 2026-11-09): kazdy wyglad
            ma swoj staly charakter; akcent to zawsze domyslny akcent danego wygladu. -->
+      ${toggleRow('siteAccentEnabled', 'Kolor dopasowany do strony', 'Pasek Nazuny lekko przebarwia się na kolor wyliczony z ikonki aktywnej strony, zamiast trzymać cały czas jeden stały akcent')}
+      ${toggleRow('showBookmarksBar', 'Pasek zakładek', 'Widoczny pod paskiem adresu')}
+    </div>
+    <div class="card">
+      ${naglowek('globe', 'Strony')}
       <div class="row">
         <div class="body"><div class="title">Wygląd stron</div>
           <div class="sub">Strony, które mają ciemny tryb, przełączą się same. Szybko zmienisz to też przyciskiem słońca i księżyca na pasku</div></div>
         <div class="ctl"><select class="field" data-key="motywStron" style="width:170px">
-          <option value="system" ${v.motywStron !== 'light' && v.motywStron !== 'dark' ? 'selected' : ''}>${JAK_W_SYSTEMIE}</option>
-          <option value="light" ${v.motywStron === 'light' ? 'selected' : ''}>Jasne</option>
-          <option value="dark" ${v.motywStron === 'dark' ? 'selected' : ''}>Ciemne</option>
+          ${lista([['system', JAK_W_SYSTEMIE], ['light', 'Jasne'], ['dark', 'Ciemne']], v.motywStron === 'light' || v.motywStron === 'dark' ? v.motywStron : 'system')}
         </select></div>
       </div>
-      ${toggleRow('showBookmarksBar', 'Pasek zakładek', 'Widoczny pod paskiem adresu')}
+    </div>
+    <div class="card">
+      ${naglowek('star', 'Ekran powitalny')}
       ${toggleRow('pokazujPowitanie', 'Ekran powitalny przy każdym starcie', 'Kreator z wyborem wyglądu i kolorów pokazuje się przy każdym uruchomieniu Nazuny')}
       <div class="row">
         <div class="body"><div class="title">Ekran powitalny</div><div class="sub">Otwórz kreator teraz, w nowej karcie</div></div>
         <div class="ctl"><button class="btn" id="pokazPowitanie">Pokaż powitanie</button></div>
       </div>
-    </div>
+    </div>`;
 
+  const wyszukiwanie = `
+    <div class="card">
+      ${naglowek('search', 'Wyszukiwanie')}
+      <div class="row">
+        <div class="body"><div class="title">Wyszukiwarka</div><div class="sub">Używana w pasku adresu i na nowej karcie</div></div>
+        <div class="ctl"><select class="field" data-key="searchEngine" style="width:180px">
+          ${lista(Object.entries(cfg.engines).map(([k, e]) => [k, e.name]), v.searchEngine)}
+        </select></div>
+      </div>
+      ${toggleRow('showSuggestions', 'Podpowiedzi wyszukiwania', 'Pobiera propozycje z wyszukiwarki podczas pisania w pasku adresu')}
+    </div>`;
+
+  const prywatnosc = `
+    <div class="card">
+      ${naglowek('shield', 'Blokowanie treści')}
+      ${toggleRow('adblockEnabled', 'Bloker reklam i skryptów śledzących', 'Wbudowany, działa bez rozszerzeń. Pojedyncze strony można wyłączyć tarczą w pasku adresu')}
+      <div class="row">
+        <div class="body"><div class="title">Siła blokowania</div>
+          <div class="sub">Bezpieczne blokuje reklamy i śledzenie na poziomie sieci, nie ruszając kodu stron. Agresywne dokłada skrypty wycinające reklamy z wnętrza odtwarzaczy, ale potrafi popsuć YouTube i inne serwisy wideo</div></div>
+        <div class="ctl"><select class="field" data-key="adblockMode" style="width:170px">
+          ${lista([['safe', 'Bezpieczne'], ['aggressive', 'Agresywne']], v.adblockMode === 'aggressive' ? 'aggressive' : 'safe')}
+        </select></div>
+      </div>
+      <div class="row">
+        <div class="body"><div class="title">Listy filtrów</div><div class="sub" id="filterInfo">sprawdzam...</div></div>
+        <div class="ctl"><button class="btn" id="updateFilters">Zaktualizuj teraz</button></div>
+      </div>
+      ${toggleRow('slojkiCiasteczek', 'Osobne ciasteczka dla każdej strony', 'Jak w Firefoksie: osadzone elementy (przyciski Facebooka, reklamy, odtwarzacze) dostają osobne ciasteczka na każdej stronie, więc nie śledzą Cię między stronami. Zmiana działa po ponownym uruchomieniu Nazuny')}
+      ${toggleRow('doNotTrack', 'Wysyłaj nagłówek Do Not Track', 'Prośba, żeby strony nie śledziły. Nie każda ja uszanuje')}
+    </div>
+    <div class="card">
+      ${naglowek('lock', 'Domykanie przecieków')}
+      ${toggleRow('webrtcLeakProtection', 'Ukryj lokalny adres IP w WebRTC', 'Strony potrafią wyciągnąć adres IP z Twojej sieci domowej czy firmowej samą próbą połączenia peer-to-peer, nawet bez pytania o kamerę czy mikrofon. Prawdziwe połączenia (np. rozmowa wideo) dalej działają')}
+      <div class="row">
+        <div class="body"><div class="title">DNS przez HTTPS</div><div class="sub">Szyfruje zapytania "jaki adres ma ta domena", żeby dostawca internetu nie widział listy stron, które odwiedzasz. "Wyłączony" zostawia to systemowi tak jak dziś</div></div>
+        <div class="ctl"><select class="field" data-key="secureDns" style="width:170px">
+          ${lista([['off', 'Wyłączony'], ['cloudflare', 'Cloudflare'], ['google', 'Google'], ['quad9', 'Quad9']], ['off', 'google', 'quad9'].includes(v.secureDns) ? v.secureDns : 'cloudflare')}
+        </select></div>
+      </div>
+      ${toggleRow('fingerprintProtection', 'Utrudnianie rozpoznawania po odcisku przeglądarki', 'Lekko zaburza odczyt z canvasu, karty graficznej (WebGL) i Web Audio - trzy klasyczne sposoby na rozpoznanie jednego urządzenia bez ciasteczek. Ten sam, spójny wynik wraca za każdym razem na tej samej stronie, więc zwykłe strony działają normalnie; między różnymi stronami wynik już się różni, co utrudnia łączenie wizyt w jedną osobę. Zmiana działa od nowej karty')}
+    </div>
+    <div class="card">
+      ${naglowek('trash', 'Dane przeglądania')}
+      <div class="row">
+        <div class="body"><div class="title">Wyczyść dane przeglądania</div><div class="sub">Historia, ciasteczka, pamięć podręczna i dane stron</div></div>
+        <div class="ctl"><button class="btn danger" id="clearData">Wyczyść...</button></div>
+      </div>
+    </div>`;
+
+  const bezpieczenstwo = `
     <div class="card">
       ${naglowek('alert', 'Bezpieczeństwo')}
       ${toggleRow('ochronaSieciLokalnej', 'Ochrona sieci lokalnej', 'Strona z internetu musi zapytać o zgodę, zanim połączy się z urządzeniami w Twojej sieci domowej (router, drukarka) albo z programami na tym komputerze')}
@@ -312,77 +418,48 @@ function render() {
         <div class="ctl"><button class="btn" id="updateSecurity">Zaktualizuj teraz</button></div>
       </div>
       ${toggleRow('passkeys', 'Klucze dostępu (passkeys)', 'Logowanie odciskiem palca, PIN-em albo kodem z telefonu, zamiast hasła. Przy kilku kontach na jednym kluczu Nazuna pokaże listę do wyboru. Gdy wyłączone, strony od razu pokazują pole na hasło. Zmiana działa od nowej karty')}
-    </div>
+    </div>`;
 
-    ${kartaHasel()}
-    ${kartaZgod()}
+  const zaawansowane = `
     <div class="card">
-      ${naglowek('shield', 'Blokowanie treści')}
-      ${toggleRow('adblockEnabled', 'Bloker reklam i skryptów śledzących', 'Wbudowany, działa bez rozszerzeń. Pojedyncze strony można wyłączyć tarczą w pasku adresu')}
-      <div class="row">
-        <div class="body"><div class="title">Siła blokowania</div>
-          <div class="sub">Bezpieczne blokuje reklamy i śledzenie na poziomie sieci, nie ruszając kodu stron. Agresywne dokłada skrypty wycinające reklamy z wnętrza odtwarzaczy, ale potrafi popsuć YouTube i inne serwisy wideo</div></div>
-        <div class="ctl"><select class="field" data-key="adblockMode" style="width:170px">
-          <option value="safe" ${v.adblockMode !== 'aggressive' ? 'selected' : ''}>Bezpieczne</option>
-          <option value="aggressive" ${v.adblockMode === 'aggressive' ? 'selected' : ''}>Agresywne</option>
-        </select></div>
-      </div>
-      <div class="row">
-        <div class="body"><div class="title">Listy filtrów</div><div class="sub" id="filterInfo">sprawdzam...</div></div>
-        <div class="ctl"><button class="btn" id="updateFilters">Zaktualizuj teraz</button></div>
-      </div>
-      ${toggleRow('slojkiCiasteczek', 'Osobne ciasteczka dla każdej strony', 'Jak w Firefoksie: osadzone elementy (przyciski Facebooka, reklamy, odtwarzacze) dostają osobne ciasteczka na każdej stronie, więc nie śledzą Cię między stronami. Zmiana działa po ponownym uruchomieniu Nazuny')}
-      ${toggleRow('doNotTrack', 'Wysyłaj nagłówek Do Not Track', 'Prośba, żeby strony nie śledziły. Nie każda ja uszanuje')}
-      ${toggleRow('extensionsEnabled', 'Rozszerzenia', 'Wyłączenie odłącza wszystkie naraz, bez usuwania')}
-    </div>
-
-    <div class="card">
-      ${naglowek('lock', 'Domykanie przecieków')}
-      ${toggleRow('webrtcLeakProtection', 'Ukryj lokalny adres IP w WebRTC', 'Strony potrafią wyciągnąć adres IP z Twojej sieci domowej czy firmowej samą próbą połączenia peer-to-peer, nawet bez pytania o kamerę czy mikrofon. Prawdziwe połączenia (np. rozmowa wideo) dalej działają')}
-      <div class="row">
-        <div class="body"><div class="title">DNS przez HTTPS</div><div class="sub">Szyfruje zapytania "jaki adres ma ta domena", żeby dostawca internetu nie widział listy stron, które odwiedzasz. "Wyłączony" zostawia to systemowi tak jak dziś</div></div>
-        <div class="ctl"><select class="field" data-key="secureDns" style="width:170px">
-          <option value="off" ${v.secureDns === 'off' ? 'selected' : ''}>Wyłączony</option>
-          <option value="cloudflare" ${v.secureDns !== 'off' && v.secureDns !== 'google' && v.secureDns !== 'quad9' ? 'selected' : ''}>Cloudflare</option>
-          <option value="google" ${v.secureDns === 'google' ? 'selected' : ''}>Google</option>
-          <option value="quad9" ${v.secureDns === 'quad9' ? 'selected' : ''}>Quad9</option>
-        </select></div>
-      </div>
-      ${toggleRow('fingerprintProtection', 'Utrudnianie rozpoznawania po odcisku przeglądarki', 'Lekko zaburza odczyt z canvasu, karty graficznej (WebGL) i Web Audio - trzy klasyczne sposoby na rozpoznanie jednego urządzenia bez ciasteczek. Ten sam, spójny wynik wraca za każdym razem na tej samej stronie, więc zwykłe strony działają normalnie; między różnymi stronami wynik już się różni, co utrudnia łączenie wizyt w jedną osobę. Zmiana działa od nowej karty')}
-    </div>
-
-    <div class="card">
-      ${naglowek('download', 'Pobieranie')}
-      <div class="row">
-        <div class="body"><div class="title">Folder pobierania</div><div class="sub">${esc(cfg.downloadDir)}</div></div>
-        <div class="ctl"><button class="btn" id="chooseDir">Zmień</button></div>
-      </div>
-      ${toggleRow('askWhereToSave', 'Pytaj gdzie zapisać każdy plik', 'Zamiast zapisywać od razu do folderu powyżej')}
-    </div>
-
-    <div class="card">
-      ${naglowek('code', 'Zaawansowane')}
+      ${naglowek('code', 'Wydajność')}
       ${toggleRow('hardwareAcceleration', 'Przyspieszenie sprzętowe', 'Renderowanie grafiki przez kartę graficzną. Zmiana zadziała po ponownym uruchomieniu')}
       ${toggleRow('tabSleepEnabled', 'Usypianie nieużywanych kart', 'Karta w tle, z której jakiś czas nie korzystasz, zwalnia zajmowaną przez siebie pamięć - wraca do życia (z krótkim przeładowaniem) w chwili, gdy znów w nią klikniesz. Czas bezczynności potrzebny do uśpienia sam się skraca, gdy w systemie robi się mało wolnej pamięci, i wydłuża, gdy jest jej pod dostatkiem - tak samo jak Oszczędzanie pamięci w Chrome. Pojedynczą kartę można też uśpić ręcznie albo trwale z tego wyłączyć prawym przyciskiem na karcie')}
       <div class="row">
         <div class="body"><div class="title">Stan usypiania</div><div class="sub" id="tabSleepInfo">sprawdzam...</div></div>
       </div>
       ${toggleRow('tabPrewarmEnabled', 'Szybsze otwieranie nowej karty', 'Trzyma w tle jedną gotową kartę, żeby kliknięcie "+" nie czekało na uruchomienie nowego procesu. Zajmuje trochę więcej pamięci - jedną dodatkową kartę na każde otwarte okno')}
-      ${toggleRow('spellcheckEnabled', 'Sprawdzanie pisowni', 'Podkreśla literówki w polach tekstowych. Domyślnie wyłączone - każda otwarta karta trzyma wtedy własny słownik w pamięci. Zmiana działa od nowej karty')}
-      ${toggleRow('siteAccentEnabled', 'Kolor dopasowany do strony', 'Pasek Nazuny lekko przebarwia się na kolor wyliczony z ikonki aktywnej strony, zamiast trzymać cały czas jeden stały akcent')}
+    </div>
+    <div class="card">
+      ${naglowek('puzzle', 'Rozszerzenia')}
+      ${toggleRow('extensionsEnabled', 'Rozszerzenia', 'Wyłączenie odłącza wszystkie naraz, bez usuwania')}
+    </div>
+    <div class="card">
+      ${naglowek('folder', 'Dane programu')}
       <div class="row">
         <div class="body"><div class="title">Folder z danymi przeglądarki</div><div class="sub">Profil, zakładki, historia i rozszerzenia</div></div>
         <div class="ctl"><button class="btn" id="openData">Otwórz folder</button></div>
-      </div>
-      <div class="row">
-        <div class="body"><div class="title">Wyczyść dane przeglądania</div><div class="sub">Historia, ciasteczka, pamięć podręczna i dane stron</div></div>
-        <div class="ctl"><button class="btn danger" id="clearData">Wyczyść...</button></div>
       </div>
       <div class="row">
         <div class="body"><div class="title">Przywróć ustawienia domyślne</div><div class="sub">Nie usuwa zakładek ani historii</div></div>
         <div class="ctl"><button class="btn danger" id="reset">Przywróć</button></div>
       </div>
     </div>`;
+
+  page.innerHTML = head('Ustawienia', 'settings') + `<div class="ust-uklad">
+    ${nawigacja()}
+    <div class="ust-tresc">
+      ${sekcja('ogolne', ogolne)}
+      ${sekcja('wyglad', wyglad)}
+      ${sekcja('wyszukiwanie', wyszukiwanie)}
+      ${sekcja('prywatnosc', prywatnosc)}
+      ${sekcja('bezpieczenstwo', bezpieczenstwo)}
+      ${sekcja('hasla', kartaHasel())}
+      ${sekcja('zgody', kartaZgod())}
+      ${sekcja('zakladki', kartaImportu())}
+      ${sekcja('zaawansowane', zaawansowane)}
+    </div>
+  </div>`;
 
   podpisRysunku = podpis();
   const pole = pisane && page.querySelector(`input[data-key="${pisane.key}"]`);
@@ -391,6 +468,8 @@ function render() {
     pole.focus();
     pole.setSelectionRange(pisane.start, pisane.end);
   }
+  const szukaj = szukalem && document.getElementById('zgodySzukaj');
+  if (szukaj) { szukaj.focus(); try { szukaj.setSelectionRange(szukalem.start, szukalem.end); } catch (_) {} }
 
   const pp = page.querySelector('#pokazPowitanie');
   if (pp) pp.addEventListener('click', () => api.send('tab.new', { url: 'nazuna://welcome' }));
@@ -427,17 +506,11 @@ function render() {
     zgodySzukam = true;
     api.invoke('zgody.lista').catch(() => []).then((l) => { zgody = l || []; render(); });
   }
-  page.querySelectorAll('[data-zgoda]').forEach((b) => b.addEventListener('click', async () => {
-    const z = zgody && zgody[Number(b.dataset.zgoda)];
-    if (!z) return;
-    zgody = await api.invoke('zgody.usun', { klucz: z.klucz, rodzaj: z.rodzaj }).catch(() => zgody) || [];
-    render();
-    toast('Zgoda usunięta');
-  }));
   const uz = document.getElementById('usunZgody');
   if (uz) uz.addEventListener('click', async () => {
     if (!confirm('Usunąć wszystkie zapamiętane zgody? Strony zapytają o nie ponownie.')) return;
     zgody = await api.invoke('zgody.usunWszystkie').catch(() => zgody) || [];
+    zgodyFiltr = '';
     render();
     toast('Usunięto wszystkie zgody');
   });
@@ -541,6 +614,39 @@ document.addEventListener('motyw:gotowy', async () => {
   if (podpis() !== podpisRysunku) render();
 });
 
+page.addEventListener('click', async (e) => {
+  const poz = e.target.closest('.ust-poz');
+  if (poz && poz.dataset.dzial) { pokazDzial(poz.dataset.dzial, true); window.scrollTo(0, 0); return; }
+  if (poz && poz.dataset.idz) { api.send('tab.new', { url: poz.dataset.idz }); return; }
+  const usun = e.target.closest('[data-zgoda]');
+  if (usun) {
+    const z = zgody && zgody[Number(usun.dataset.zgoda)];
+    if (!z) return;
+    zgody = await api.invoke('zgody.usun', { klucz: z.klucz, rodzaj: z.rodzaj }).catch(() => zgody) || [];
+    render();
+    toast('Zgoda usunięta');
+  }
+});
+// Strzalki w gore i w dol chodza po dzialach, jak po liscie.
+page.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  const poz = e.target.closest('.ust-poz');
+  if (!poz) return;
+  const wszystkie = [...page.querySelectorAll('.ust-poz')];
+  const nastepna = wszystkie[wszystkie.indexOf(poz) + (e.key === 'ArrowDown' ? 1 : -1)];
+  if (!nastepna) return;
+  e.preventDefault();
+  nastepna.focus();
+  if (nastepna.dataset.dzial) pokazDzial(nastepna.dataset.dzial, true);
+});
+// Wyszukiwanie zgod przerysowuje sama liste, zeby pole nie tracilo kursora.
+page.addEventListener('input', (e) => {
+  if (e.target.id !== 'zgodySzukaj') return;
+  zgodyFiltr = e.target.value;
+  const lista = document.getElementById('zgodyLista');
+  if (lista) lista.innerHTML = wierszeZgod();
+});
+
 page.addEventListener('change', (e) => {
   const node = e.target.closest('[data-key]');
   if (!node) return;
@@ -589,6 +695,7 @@ function clearDialog() {
 async function load() {
   cfg = await api.invoke('settings.get');
   document.documentElement.dataset.accent = cfg.values.accent || 'violet';
+  dzial = dzialZAdresu();
   render();
 }
 load();
