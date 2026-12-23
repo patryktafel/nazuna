@@ -184,11 +184,12 @@ function pageBackground(url, prywatne = false) {
   return tloOkna(prywatne);
 }
 
-/* Okno prywatne w mgle ma ciemniejsze, chlodne tlo (jak jego pasek, koniec
-   shell.css i pages.css) - tu kolor malowany, zanim strona sie narysuje. */
+/* Okno prywatne wyglada zawsze tak samo, przy kazdym wygladzie (takze Klasycznym):
+   ciemne, chlodne tlo jak jego pasek (koniec shell.css i pages.css). Tu kolor
+   malowany, zanim strona sie narysuje. */
 function tloOkna(prywatne = false) {
+  if (prywatne) return '#0a0b12';
   const motyw = motywTeraz();
-  if (prywatne && motyw === 'mgla') return '#0a0b12';
   // Washi = uklad mgly z papierowymi kolorami (washi.css).
   if (motyw === 'mgla' && data.settings.get('wyglad', 'mgla') === 'washi') return washiNoc() ? TLA.washiNoc.okno : TLA.washi.okno;
   if (motyw === 'mgla' && data.settings.get('wyglad', 'mgla') === 'engawa') return engawaNoc() ? TLA.engawaNoc.okno : TLA.engawa.okno;
@@ -2553,7 +2554,8 @@ class AppWindow {
         motywStron: data.settings.get('motywStron'),
         siteAccentEnabled: data.settings.get('siteAccentEnabled')
       },
-      motyw: motywTeraz(),
+      // Okno prywatne ma zawsze uklad i kolory mgly (noc + turkus), niezaleznie od wygladu.
+      motyw: this.isPrivate ? 'mgla' : motywTeraz(),
       // Czy strony dostaja teraz ciemny tryb - ikona slonca/ksiezyca na pasku.
       ciemneStrony: (() => { try { return nativeTheme.shouldUseDarkColors; } catch (_) { return false; } })(),
       washiNoc: washiNoc(),
