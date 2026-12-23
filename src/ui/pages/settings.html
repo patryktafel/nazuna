@@ -37,6 +37,24 @@
 .ust-poz-link { font-size: 12.5px; }
 .ust-nav-kreska { height: 1px; background: var(--border); margin: 10px 8px; flex: none; }
 .ust-tresc { min-width: 0; }
+/* Szukanie w Ustawieniach: pole nad lista dzialow; w wynikach widac wszystkie
+   dzialy z ich nazwami, bez podpowiedzi pod kartami. */
+.ust-szukaj { margin-bottom: 10px; flex: none; }
+.ust-ukryty { display: none !important; }
+.ust-dzial-nazwa { display: none; margin: 4px 4px 12px; font-size: 12px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: var(--text-faint); }
+.ust-szuka .ust-dzial-nazwa { display: block; }
+.ust-szuka .ust-dzial + .ust-dzial .ust-dzial-nazwa { margin-top: 26px; }
+.ust-szuka .card .hint { display: none; }
+.ust-szuka .ust-poz.wybrana { background: none; box-shadow: none; font-weight: inherit; color: var(--text-dim); }
+/* Skroty klawiszowe: klawisze jako male ramki. */
+.ust-klawisze { flex-wrap: wrap; justify-content: flex-end; gap: 5px; max-width: 60%; }
+.ust-klawisze kbd {
+  font: inherit; font-size: 12px; line-height: 1; padding: 6px 8px; border-radius: 6px; white-space: nowrap;
+  color: var(--text); background: rgba(var(--tint), 0.06); border: 1px solid var(--border-strong); border-bottom-width: 2px;
+}
+.ust-klawisze .ust-opis-klawisza { border-bottom-width: 1px; color: var(--text-dim); }
+.ust-plus { color: var(--text-faint); font-size: 12px; }
+.ust-lub { color: var(--text-faint); font-size: 12px; margin: 0 4px; }
 /* Wyszukiwanie w zapamietanych zgodach: pole na cala szerokosc karty. Bez
    type="search": nocne wyglady zdejmuja z takich pol tlo i ramke (styl pola
    na nowej karcie), a tu pole ma wygladac jak pozostale w Ustawieniach. */
@@ -72,6 +90,9 @@
 :root[data-motyw="mgla"] .ust-poz { padding: 10px 16px; border-radius: 999px; font-size: 13.5px; }
 :root[data-motyw="mgla"] .ust-poz.wybrana { box-shadow: inset 0 0 0 1px var(--accent-ring); }
 :root[data-motyw="mgla"] .ust-poz-link { font-size: 13px; }
+:root[data-motyw="mgla"] .ust-szukaj { border-radius: 999px; padding-left: 16px; height: 38px; margin-bottom: 12px; }
+:root[data-motyw="mgla"] .ust-szuka .ust-poz.wybrana { box-shadow: none; }
+:root[data-motyw="mgla"] .row.ust-skrot { min-height: 52px; }
 
 /* Dlugie opisy czytaja sie lepiej w wezszej kolumnie. */
 :root[data-motyw="mgla"] .row { min-height: 64px; }

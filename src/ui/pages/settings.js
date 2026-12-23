@@ -17,8 +17,114 @@ const DZIALY = [
   ['hasla', 'Hasła', 'lock', true],
   ['zgody', 'Zgody stron', 'check', true],
   ['zakladki', 'Zakładki', 'bookmark', true],
+  ['skroty', 'Skróty klawiszowe', 'keyboard'],
   ['zaawansowane', 'Zaawansowane', 'code']
 ];
+
+/* Skroty klawiszowe - lista do dzialu "Skroty klawiszowe". Kazdy wpis odpowiada
+   obsludze w handleShortcut (main/window.js) albo w pasku (ui/shell.js); przy
+   dodawaniu albo zmianie skrotu trzeba poprawic oba miejsca. " | " oddziela
+   skroty zamienne, "+" klawisze wciskane razem. */
+const SKROTY = [
+  ['Karty i okna', 'window', [
+    ['Nowa karta', 'Ctrl+T'],
+    ['Zamknij kartę', 'Ctrl+W'],
+    ['Otwórz ponownie zamkniętą kartę', 'Ctrl+Shift+T'],
+    ['Następna karta', 'Ctrl+Tab'],
+    ['Poprzednia karta', 'Ctrl+Shift+Tab'],
+    ['Karta o danym numerze (od 1 do 8)', 'Ctrl+1 ... 8'],
+    ['Ostatnia karta', 'Ctrl+9'],
+    ['Wycisz albo włącz dźwięk karty', 'Ctrl+Shift+M'],
+    ['Nowe okno', 'Ctrl+N'],
+    ['Nowe okno prywatne', 'Ctrl+Shift+N']
+  ]],
+  ['Poruszanie się', 'forward', [
+    ['Wstecz', 'Alt+Strzałka w lewo'],
+    ['Dalej', 'Alt+Strzałka w prawo'],
+    ['Odśwież stronę', 'F5 | Ctrl+R'],
+    ['Odśwież z pominięciem pamięci podręcznej', 'Shift+F5 | Ctrl+Shift+R'],
+    ['Strona startowa', 'Alt+Home'],
+    ['Przejdź do paska adresu', 'Ctrl+L'],
+    ['Zamknij okienko, pasek szukania albo pełny ekran strony', 'Esc']
+  ]],
+  ['Strona', 'file', [
+    ['Znajdź na stronie', 'Ctrl+F | F3'],
+    ['Następne i poprzednie wystąpienie (w pasku szukania)', 'Enter | Shift+Enter'],
+    ['Powiększ', 'Ctrl+Plus'],
+    ['Pomniejsz', 'Ctrl+Minus'],
+    ['Rozmiar domyślny', 'Ctrl+0'],
+    ['Pełny ekran', 'F11'],
+    ['Drukuj', 'Ctrl+P'],
+    ['Zrzut całej strony do pliku', 'Ctrl+Shift+S'],
+    ['Obraz w obrazie (film w osobnym okienku)', 'Ctrl+Shift+]'],
+    ['Narzędzia dewelopera', 'F12 | Ctrl+Shift+I']
+  ]],
+  ['Zakładki, historia i ustawienia', 'bookmark', [
+    ['Dodaj stronę do zakładek albo ją z nich usuń', 'Ctrl+D'],
+    ['Menedżer zakładek', 'Ctrl+Shift+O'],
+    ['Historia', 'Ctrl+H'],
+    ['Pobrane', 'Ctrl+J'],
+    ['Ustawienia', 'Ctrl+, | Ctrl+Shift+Delete']
+  ]],
+  ['Mysz', 'pin', [
+    ['Otwórz link w nowej karcie w tle', 'Środkowy przycisk na linku'],
+    ['Zamknij kartę', 'Środkowy przycisk na karcie'],
+    ['Wstecz i dalej', 'Boczne przyciski myszy']
+  ]]
+];
+const NAZWY_KLAWISZY = { Plus: '+', Minus: '-' };
+function klawisze(opis) {
+  return opis.split(' | ').map((skrot) => (/ /.test(skrot) && !/\+/.test(skrot)
+    ? `<kbd class="ust-opis-klawisza">${esc(skrot)}</kbd>`
+    : skrot.split('+').map((k) => `<kbd>${esc(NAZWY_KLAWISZY[k] || k)}</kbd>`).join('<span class="ust-plus">+</span>')
+  )).join('<span class="ust-lub">lub</span>');
+}
+function kartySkrotow() {
+  return SKROTY.map(([tytul, ikona, lista]) => `<div class="card">
+      ${naglowek(ikona, tytul)}
+      ${lista.map(([co, jak]) => `<div class="row ust-skrot"><div class="body"><div class="title">${esc(co)}</div></div><div class="ctl ust-klawisze">${klawisze(jak)}</div></div>`).join('')}
+    </div>`).join('');
+}
+
+/* Szukanie w Ustawieniach: przy wpisanym tekscie widac wszystkie dzialy naraz,
+   a w nich tylko pasujace wiersze (tytul, opis albo naglowek karty). Litery z
+   ogonkami sa porownywane jak bez nich, a dluzsze slowa bez koncowki, zeby
+   odmiana nie przeszkadzala: "haslo" znajduje tez "hasła" i "hasłem". Kazde
+   wpisane slowo musi wystapic. */
+let ustFiltr = '';
+const bezOgonkow = (s) => String(s || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function zastosujSzukanie() {
+  const uklad = page.querySelector('.ust-uklad');
+  if (!uklad) return;
+  const szukane = bezOgonkow(ustFiltr.trim());
+  uklad.classList.toggle('ust-szuka', !!szukane);
+  page.querySelectorAll('.ust-ukryty').forEach((n) => n.classList.remove('ust-ukryty'));
+  const brak = document.getElementById('ustBrakWynikow');
+  if (!szukane) { if (brak) brak.hidden = true; pokazDzial(dzial, false); return; }
+  const rdzenie = szukane.split(/\s+/).filter(Boolean)
+    .map((w) => (!/^[a-z]+$/.test(w) ? w : (w.length >= 7 ? w.slice(0, -2) : (w.length >= 5 ? w.slice(0, -1) : w))));
+  const trafia = (tekst) => { const t = bezOgonkow(tekst); return rdzenie.every((r) => t.includes(r)); };
+  let trafien = 0;
+  page.querySelectorAll('.ust-dzial').forEach((sekcja) => {
+    let wSekcji = 0;
+    sekcja.querySelectorAll('.card').forEach((karta) => {
+      const tytul = karta.querySelector('h2');
+      const calaKarta = !!tytul && trafia(tytul.textContent);
+      let wKarcie = 0;
+      karta.querySelectorAll('.row').forEach((wiersz) => {
+        if (wiersz.hidden) return;   // schowany z innego powodu (np. motyw tylko w Klasycznym)
+        const pasuje = calaKarta || trafia(wiersz.textContent);
+        wiersz.classList.toggle('ust-ukryty', !pasuje);
+        if (pasuje) wKarcie++;
+      });
+      karta.classList.toggle('ust-ukryty', !wKarcie);
+      wSekcji += wKarcie;
+    });
+    sekcja.hidden = !wSekcji;
+    trafien += wSekcji;
+  });
+  if (brak) brak.hidden = trafien > 0;
+}
 function dzialy() { return DZIALY.filter((d) => !(d[3] && cfg && cfg.prywatne)); }
 function dzialZAdresu() {
   let h = '';
@@ -43,6 +149,7 @@ window.addEventListener('hashchange', () => pokazDzial(dzialZAdresu(), false));
 
 function nawigacja() {
   return `<nav class="ust-nav" aria-label="Działy ustawień">
+    <input class="field ust-szukaj" id="ustSzukaj" placeholder="Szukaj w ustawieniach" aria-label="Szukaj w ustawieniach" value="${esc(ustFiltr)}" spellcheck="false">
     ${dzialy().map(([id, nazwa, ikona]) => `<button class="ust-poz${id === dzial ? ' wybrana' : ''}" data-dzial="${id}"${id === dzial ? ' aria-current="page"' : ''}>${iconSvg(ikona)}<span>${esc(nazwa)}</span></button>`).join('')}
     <div class="ust-nav-kreska"></div>
     <button class="ust-poz ust-poz-link" data-idz="nazuna://extensions">${iconSvg('puzzle')}<span>Rozszerzenia</span></button>
@@ -51,7 +158,9 @@ function nawigacja() {
 }
 function sekcja(id, tresc) {
   if (!dzialy().some((d) => d[0] === id)) return '';
-  return `<section class="ust-dzial" data-dzial="${id}"${id === dzial ? '' : ' hidden'}>${tresc}</section>`;
+  // Nazwa dzialu jest widoczna tylko w wynikach szukania (styl w settings.html).
+  const nazwa = (DZIALY.find((d) => d[0] === id) || [])[1] || '';
+  return `<section class="ust-dzial" data-dzial="${id}"${id === dzial ? '' : ' hidden'}><h3 class="ust-dzial-nazwa">${esc(nazwa)}</h3>${tresc}</section>`;
 }
 
 /* System, na ktorym dziala Nazuna - do tekstow typu "Jak w Windows". */
@@ -261,7 +370,7 @@ function render() {
     ? { key: akt.dataset.key, value: akt.value, start: akt.selectionStart, end: akt.selectionEnd }
     : null;
   // To samo dla pola wyszukiwania zgod.
-  const szukalem = akt && akt.id === 'zgodySzukaj' ? { start: akt.selectionStart, end: akt.selectionEnd } : null;
+  const szukalem = akt && (akt.id === 'zgodySzukaj' || akt.id === 'ustSzukaj') ? { id: akt.id, start: akt.selectionStart, end: akt.selectionEnd } : null;
   const lista = (opcje, wybrana) => opcje.map(([wartosc, nazwa]) => `<option value="${wartosc}" ${wybrana === wartosc ? 'selected' : ''}>${esc(nazwa)}</option>`).join('');
   const pora = (klucz) => (v[klucz] === 'dzien' || v[klucz] === 'noc' ? v[klucz] : 'auto');
   const PORY = [['auto', 'Automatycznie'], ['dzien', 'Dzień'], ['noc', 'Noc']];
@@ -462,7 +571,9 @@ function render() {
       ${sekcja('hasla', kartaHasel())}
       ${sekcja('zgody', kartaZgod())}
       ${sekcja('zakladki', kartaImportu())}
+      ${sekcja('skroty', kartySkrotow())}
       ${sekcja('zaawansowane', zaawansowane)}
+      <div class="card" id="ustBrakWynikow" hidden><div class="row"><div class="body"><div class="title">Nic nie znaleziono</div><div class="sub">Żadne ustawienie nie pasuje do wpisanego tekstu</div></div></div></div>
     </div>
   </div>`;
 
@@ -473,7 +584,8 @@ function render() {
     pole.focus();
     pole.setSelectionRange(pisane.start, pisane.end);
   }
-  const szukaj = szukalem && document.getElementById('zgodySzukaj');
+  if (ustFiltr) zastosujSzukanie();
+  const szukaj = szukalem && document.getElementById(szukalem.id);
   if (szukaj) { szukaj.focus(); try { szukaj.setSelectionRange(szukalem.start, szukalem.end); } catch (_) {} }
 
   const pp = page.querySelector('#pokazPowitanie');
@@ -621,7 +733,11 @@ document.addEventListener('motyw:gotowy', async () => {
 
 page.addEventListener('click', async (e) => {
   const poz = e.target.closest('.ust-poz');
-  if (poz && poz.dataset.dzial) { pokazDzial(poz.dataset.dzial, true); window.scrollTo(0, 0); return; }
+  if (poz && poz.dataset.dzial) {
+    // Wybranie dzialu konczy szukanie.
+    if (ustFiltr) { ustFiltr = ''; const pole = document.getElementById('ustSzukaj'); if (pole) pole.value = ''; zastosujSzukanie(); }
+    pokazDzial(poz.dataset.dzial, true); window.scrollTo(0, 0); return;
+  }
   if (poz && poz.dataset.idz) { api.send('tab.new', { url: poz.dataset.idz }); return; }
   const usun = e.target.closest('[data-zgoda]');
   if (usun) {
@@ -645,6 +761,16 @@ page.addEventListener('keydown', (e) => {
   if (nastepna.dataset.dzial) pokazDzial(nastepna.dataset.dzial, true);
 });
 // Wyszukiwanie zgod przerysowuje sama liste, zeby pole nie tracilo kursora.
+page.addEventListener('input', (e) => {
+  if (e.target.id !== 'ustSzukaj') return;
+  ustFiltr = e.target.value;
+  zastosujSzukanie();
+  window.scrollTo(0, 0);
+});
+page.addEventListener('keydown', (e) => {
+  if (e.target.id !== 'ustSzukaj' || e.key !== 'Escape' || !ustFiltr) return;
+  ustFiltr = ''; e.target.value = ''; zastosujSzukanie();
+});
 page.addEventListener('input', (e) => {
   if (e.target.id !== 'zgodySzukaj') return;
   zgodyFiltr = e.target.value;

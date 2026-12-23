@@ -43,6 +43,7 @@ const ICON_PATHS = {
   play: 'M8 5l11 7-11 7z',
   autoplayOff: 'M9.5 10.2V19l5.4-3.4M12.4 7.6L19 12l-1.8 1.1M4 4l16 16',
   pip: 'M4 6h16v12H4zM12.5 12h5v3.5h-5z',
+  keyboard: 'M3 7h18v10H3zM7 10.5h1M11.5 10.5h1M16 10.5h1M8 14h8',
   x: 'M6 6l12 12M18 6L6 18',
   chevronDown: 'M6 9l6 6 6-6',
   chevronUp: 'M6 15l6-6 6 6',
