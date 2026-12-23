@@ -427,6 +427,10 @@ class Tab {
     this.autoplayBlok = false;
     // Ramki strony, ktore zglosily film nadajacy sie do "obrazu w obrazie".
     this.ramkiZWideo = new Set();
+    /* Karta przypieta: waska, z sama ikona, zawsze na poczatku paska (przed
+       zwyklymi), wraca przy kazdym uruchomieniu programu. Kolejnosc pilnuje
+       AppWindow (ustawPrzypiecie, moveTab, newTab, przyjmijKarte). */
+    this.pinned = false;
     this.audible = false;
     // Raz ustawione na true juz takie zostaje (patrz media-started-playing
     // nizej) - dzieki temu zapauzowany film nie wyglada dla usypianieCheck()
@@ -958,6 +962,7 @@ class Tab {
       loading: this.loading,
       audible: this.audible,
       muted: this.muted,
+      pinned: !!this.pinned,
       active: !!active,
       internal: /^nazuna:/.test(this.displayUrl),
       sleeping: !!this.sleeping,
@@ -976,7 +981,7 @@ class Tab {
 }
 
 class AppWindow {
-  constructor({ isPrivate = false, urls: startUrls = [], aktywna = 0, bounds = null, puste = false, partition = null } = {}) {
+  constructor({ isPrivate = false, urls: startUrls = [], aktywna = 0, przypiete = 0, bounds = null, puste = false, partition = null } = {}) {
     this.id = nextWindowId++;
     this.isPrivate = isPrivate;
     // partition podana wprost: okno prywatne powstale z wyrwanej karty musi
@@ -1220,7 +1225,14 @@ class AppWindow {
       // nic sie nie zmienia.
       // aktywna > 0: pierwsza karta nie moze sie obudzic "po drodze" - wczytywalaby
       // sie w tle bez potrzeby, a film albo muzyka z niej graly bez slowa.
-      for (const url of list) this.newTab({ url, background: true, lazy: true, bezWyboru: aktywna > 0 });
+      // Pierwsze "przypiete" kart z listy to karty przypiete. Wczytuja sie od
+      // razu (nie czekaja uspione jak reszta): przypieta karta ma sama ikone,
+      // a ikone zna dopiero wczytana strona. Tak samo robi Firefox.
+      list.forEach((url, i) => {
+        const przypieta = !this.isPrivate && i < przypiete;
+        const karta = this.newTab({ url, background: true, lazy: !przypieta, bezWyboru: aktywna > 0 || przypieta });
+        if (karta && przypieta) karta.pinned = true;
+      });
       // Od teraz karty tego okna ida do zapisu sesji. Wczesniej okno ma zero
       // kart i nadpisaloby zapisana sesje pusta lista.
       this._kartyGotowe = true;
@@ -1230,7 +1242,8 @@ class AppWindow {
       // razu w pasku adresu" sie tu nie odpala. Gdy domowa strona to wlasnie
       // pusta nowa karta, doganiamy to recznie - tak samo jak Chrome i
       // Firefox robia przy pierwszym oknie.
-      const pustaNaStarcie = this.tabs.length > 0 && this.tabs[0].url === NEW_TAB;
+      // Karta, ktora bedzie aktywna (przed nia moga stac karty przypiete).
+      const pustaNaStarcie = this.tabs.length > 0 && (this.tabs[aktywna] || this.tabs[0]).url === NEW_TAB;
       if (this.tabs.length) this.selectTab((this.tabs[aktywna] || this.tabs[0]).id);
       this.layout();
       this._prepareSpare();
@@ -1497,7 +1510,7 @@ class AppWindow {
     // downloads.ustawZamykaniePustejKarty).
     tab.otwartaZAdresem = !lazy && resolved !== NEW_TAB;
     if (index === null || index < 0 || index > this.tabs.length) this.tabs.push(tab);
-    else this.tabs.splice(index, 0, tab);
+    else this.tabs.splice(Math.max(index, this.liczbaPrzypietych()), 0, tab);   // nowa karta nigdy miedzy przypiete
     // Karta lazy nie ma jeszcze widoku (patrz konstruktor Tab) - nie ma wiec
     // czego doczepiac do okna, dopoki sama sie nie obudzi (wake()).
     if (tab.view) this.win.contentView.addChildView(tab.view, 0);
@@ -1575,8 +1588,10 @@ class AppWindow {
      bo tab.owner jest juz ustawiony na "this" linijke wyzej. */
   przyjmijKarte(tab, index = null) {
     tab.owner = this;
+    // Karta przeniesiona z innego okna przychodzi jako zwykla.
+    tab.pinned = false;
     if (index === null || index < 0 || index > this.tabs.length) this.tabs.push(tab);
-    else this.tabs.splice(index, 0, tab);
+    else this.tabs.splice(Math.max(index, this.liczbaPrzypietych()), 0, tab);
     if (tab.view) this.win.contentView.addChildView(tab.view, 0);
     this.selectTab(tab.id);
     this.scheduleSync();
@@ -1636,7 +1651,31 @@ class AppWindow {
     const from = this.tabs.findIndex((t) => t.id === id);
     if (from < 0) return;
     const [tab] = this.tabs.splice(from, 1);
-    this.tabs.splice(Math.max(0, Math.min(toIndex, this.tabs.length)), 0, tab);
+    // Przypiete karty zostaja w swojej grupie na poczatku, zwykle za nia.
+    const n = this.liczbaPrzypietych();
+    const od = tab.pinned ? 0 : n;
+    const doKonca = tab.pinned ? n : this.tabs.length;
+    this.tabs.splice(Math.max(od, Math.min(Number(toIndex) || 0, doKonca)), 0, tab);
+    this.scheduleSync();
+  }
+
+  liczbaPrzypietych() {
+    let n = 0;
+    for (const t of this.tabs) if (t.pinned) n++;
+    return n;
+  }
+
+  /* Przypina albo odpina karte. Przypieta idzie na koniec grupy przypietych,
+     odpieta na poczatek zwyklych - czyli zostaje mozliwie blisko miejsca,
+     w ktorym byla. Okno prywatne nie ma przypinania (nic po nim nie zostaje). */
+  ustawPrzypiecie(id, przypnij) {
+    const tab = this.tabById(id);
+    if (!tab || this.isPrivate || !!tab.pinned === !!przypnij) return;
+    this.tabs.splice(this.tabs.indexOf(tab), 1);
+    tab.pinned = !!przypnij;
+    // Karta jest wyjeta z listy, wiec liczba przypietych to dokladnie granica
+    // grup: przypinana staje na koncu przypietych, odpinana na poczatku zwyklych.
+    this.tabs.splice(this.liczbaPrzypietych(), 0, tab);
     this.scheduleSync();
   }
 
@@ -2756,12 +2795,13 @@ function adresDoSesji(tab) {
 function kartyDoSesji(w) {
   const adresy = [];
   let aktywna = 0;
+  let przypiete = 0;   // ile pierwszych adresow z listy to karty przypiete
   for (const t of w.tabs) {
     const adres = adresDoSesji(t);
     if (t.id === w.activeTabId) aktywna = adres ? adresy.length : Math.max(0, adresy.length - 1);
-    if (adres) adresy.push(adres);
+    if (adres) { adresy.push(adres); if (t.pinned) przypiete++; }
   }
-  return { adresy, aktywna };
+  return { adresy, aktywna, przypiete };
 }
 
 /* Karty do przywrocenia przy nastepnym starcie, osobno dla kazdego zwyklego
@@ -2785,12 +2825,17 @@ function zapamietajSesje(pierwsze = null, { synchronicznie = false } = {}) {
     const zapisy = zwykle.map(kartyDoSesji).filter((z) => z.adresy.length);
     const okna = zapisy.map((z) => z.adresy);
     const aktywne = zapisy.map((z) => z.aktywna);
+    // Liczba kart przypietych kazdego okna (zawsze pierwsze na jego liscie). Osobny
+    // klucz z tego samego powodu co restoreSessionAktywne.
+    const przypiete = zapisy.map((z) => z.przypiete);
     const zmiana = JSON.stringify(okna) !== JSON.stringify(data.settings.get('restoreSessionOkna', null))
       || JSON.stringify(aktywne) !== JSON.stringify(data.settings.get('restoreSessionAktywne', null))
+      || JSON.stringify(przypiete) !== JSON.stringify(data.settings.get('restoreSessionPrzypiete', null))
       || JSON.stringify(okna[0] || []) !== JSON.stringify(data.settings.get('restoreSession', null));
     if (zmiana) {
       data.settings.set('restoreSessionOkna', okna);
       data.settings.set('restoreSessionAktywne', aktywne);
+      data.settings.set('restoreSessionPrzypiete', przypiete);
       // Plaska lista pierwszego okna - dla starszych wersji po ewentualnym cofnieciu.
       data.settings.set('restoreSession', okna[0] || []);
       if (!synchronicznie) data.settings.flush();

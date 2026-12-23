@@ -466,8 +466,10 @@ function renderTabs() {
   el.tabs.classList.toggle('many', state.tabs.length > 11);
   /* Waskie karty (sama ikonka) dopiero, gdy pelne naprawde sie nie mieszcza -
      wczesniej powyzej 11 kart tytuly znikaly nawet na szerokim monitorze. */
-  const miejsce = el.tabs.clientWidth - 44;
-  waskieKarty = miejsce > 0 && state.tabs.length * 108 > miejsce;
+  // Przypiete karty maja stala, mala szerokosc i nie licza sie do "ciasnoty".
+  const przypietych = state.tabs.filter((t) => t.pinned).length;
+  const miejsce = el.tabs.clientWidth - 44 - przypietych * 44;
+  waskieKarty = miejsce > 0 && (state.tabs.length - przypietych) * 108 > miejsce;
   const ids = new Set(state.tabs.map((t) => t.id));
   for (const [id, node] of tabNodes) {
     if (!ids.has(id)) {
@@ -574,7 +576,8 @@ function renderTabs() {
     node.setAttribute('aria-label', tab.sleeping ? `${text} (uśpiona)` : text);
     if (tabTipNode === node) fillTabTip(node);
     node.classList.toggle('sleeping', !!tab.sleeping);
-    node.classList.toggle('narrow', waskieKarty);
+    node.classList.toggle('pinned', !!tab.pinned);
+    node.classList.toggle('narrow', waskieKarty && !tab.pinned);
     // Glosniczek: pokazujemy go tylko gdy jest o czym informowac (karta
     // faktycznie gra dzwiek w tym momencie, albo jest recznie wyciszona) -
     // inaczej wisialby na kazdej karcie na zapas. Ikona i tytul mowia, co
@@ -609,11 +612,17 @@ let ostatniRuch = 0;
 
 function miejsceWstawienia(x) {
   const nodes = [...el.tabs.children].filter((n) => n.classList.contains('tab'));
-  for (let i = 0; i < nodes.length; i++) {
-    const r = nodes[i].getBoundingClientRect();
-    if (x < r.left + r.width / 2) return i;
+  let i = nodes.length;
+  for (let k = 0; k < nodes.length; k++) {
+    const r = nodes[k].getBoundingClientRect();
+    if (x < r.left + r.width / 2) { i = k; break; }
   }
-  return nodes.length;
+  /* Przypiete karty trzymaja sie poczatku paska: przypieta mozna upuscic tylko
+     w ich grupie, zwykla (takze z innego okna) tylko za nia. Proces glowny
+     pilnuje tego samego (moveTab), tu chodzi o to, zeby wskaznik nie klamal. */
+  const przypietych = nodes.filter((n) => n.classList.contains('pinned')).length;
+  const trzymanaPrzypieta = !!(ciagniete && ciagniete.node && ciagniete.node.classList.contains('pinned'));
+  return trzymanaPrzypieta ? Math.min(i, przypietych) : Math.max(i, przypietych);
 }
 
 function pokazWskaznik(clientX) {
@@ -761,6 +770,7 @@ function tabMenu(id, event) {
   const items = [
     { id: 'reload', label: 'Odśwież', icon: 'reload' },
     { id: 'duplicate', label: 'Duplikuj kartę', icon: 'copy' },
+    ...(state.isPrivate ? [] : [{ id: 'pin', label: tab.pinned ? 'Odepnij kartę' : 'Przypnij kartę', icon: 'pin' }]),
     { id: 'doNowegoOkna', label: 'Przenieś do nowego okna', icon: 'window', enabled: state.tabs.length > 1 },
     { id: 'mute', label: tab.muted ? 'Włącz dźwięk' : 'Wycisz kartę', icon: tab.muted ? 'volume' : 'volumeOff' },
     { type: 'separator' },
@@ -768,8 +778,8 @@ function tabMenu(id, event) {
     { id: 'sleepExempt', label: tab.sleepExempt ? 'Zezwól na usypianie tej strony' : 'Nie usypiaj tej strony', icon: 'pin', enabled: !tab.internal },
     { type: 'separator' },
     { id: 'close', label: 'Zamknij kartę', icon: 'x', accel: 'Ctrl+W' },
-    { id: 'closeOthers', label: 'Zamknij pozostałe', enabled: state.tabs.length > 1 },
-    { id: 'closeRight', label: 'Zamknij karty po prawej', enabled: state.tabs.findIndex((t) => t.id === id) < state.tabs.length - 1 }
+    { id: 'closeOthers', label: 'Zamknij pozostałe', enabled: state.tabs.some((t) => t.id !== id && !t.pinned) },
+    { id: 'closeRight', label: 'Zamknij karty po prawej', enabled: state.tabs.slice(state.tabs.findIndex((t) => t.id === id) + 1).some((t) => !t.pinned) }
   ];
   const node = panel(menuHtml(items));
   node.style.minWidth = '210px';
@@ -781,6 +791,7 @@ function tabMenu(id, event) {
       // Z id - inaczej odswiezala sie karta aktywna, a nie ta kliknieta.
       reload: () => api.send('tab.reload', { id }),
       duplicate: () => api.send('tab.duplicate', { id }),
+      pin: () => api.send('tab.pin', { id, przypnij: !tab.pinned }),
       doNowegoOkna: () => api.send('tab.doNowegoOkna', { id }),
       mute: () => api.send('tab.mute', { id }),
       sleepNow: () => api.send('tab.sleep', { id }),

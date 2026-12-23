@@ -221,6 +221,10 @@ body.content-fullscreen:not(.expanded) { pointer-events: none; }
 .tab .tab-close:hover { background: rgba(var(--tint), 0.12); color: var(--text); }
 .tab.narrow { min-width: 42px; padding: 0 0 0 13px; }
 .tab.narrow .label, .tab.narrow .tab-close { display: none; }
+/* Karta przypieta: sama ikona, stala szerokosc, bez krzyzyka. Stoi zawsze na
+   poczatku paska (pilnuje tego proces glowny). */
+.tab.pinned { flex: 0 0 42px; min-width: 42px; max-width: 42px; padding: 0 0 0 13px; }
+.tab.pinned .label, .tab.pinned .tab-close, .tab.pinned .audio.shown { display: none; }
 .tab .spinner {
   width: 15px; height: 15px; flex: none; border-radius: 50%;
   border: 1.8px solid rgba(var(--tint), 0.16); border-top-color: var(--accent);

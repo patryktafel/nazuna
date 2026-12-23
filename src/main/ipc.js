@@ -149,6 +149,7 @@ const handlers = {
   'tab.reload': (win, p = {}) => win.reload(!!p.hard, p.id || null),
   'tab.stop': (win) => win.stop(),
   'tab.duplicate': (win, p) => { const t = win.tabById(p.id); if (t) win.newTab({ url: t.url }); },
+  'tab.pin': (win, p) => win.ustawPrzypiecie(Number(p && p.id), !!(p && p.przypnij)),
   // Srodkowy przycisk myszy na linku (patrz auxclick w preload/web.js) -
   // nowa karta w tle, bez przelaczania sie na nia, tak jak w kazdej innej
   // przegladarce.
@@ -180,14 +181,15 @@ const handlers = {
   'tab.reopen': (win) => win.reopenClosedTab(),
   'tab.closeOthers': (win, p) => {
     if (!win.tabById(p.id)) return;   // tak samo jak nizej: nie zamykamy wszystkiego przez pomylke
-    for (const t of [...win.tabs]) if (t.id !== p.id) win.closeTab(t.id);
+    // Przypiete zostaja, jak w Firefoksie i Chrome.
+    for (const t of [...win.tabs]) if (t.id !== p.id && !t.pinned) win.closeTab(t.id);
   },
   'tab.closeRight': (win, p) => {
     const idx = win.tabs.findIndex((t) => t.id === p.id);
     // Karta mogla juz zniknac (np. zamknieta chwile wczesniej) - przy -1
     // slice(0) zamykal wszystkie karty w oknie.
     if (idx < 0) return;
-    for (const t of win.tabs.slice(idx + 1)) win.closeTab(t.id);
+    for (const t of win.tabs.slice(idx + 1)) if (!t.pinned) win.closeTab(t.id);
   },
 
   /* ---------------------------------------------------------- navigation */

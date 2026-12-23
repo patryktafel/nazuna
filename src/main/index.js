@@ -332,7 +332,16 @@ if (!gotLock) {
     const startup = data.settings.get('startup', 'newtab');
     let initial = startUrls;
     let aktywna = 0;
+    let przypiete = 0;   // ile pierwszych kart glownego okna jest przypietych
     let dodatkoweOkna = [];
+    /* Karty przypiete wracaja przy kazdym uruchomieniu, takze gdy start nie
+       przywraca sesji (jak w Firefoksie). restoreSessionPrzypiete: dla kazdego
+       okna z restoreSessionOkna liczba pierwszych kart, ktore byly przypiete. */
+    const zapisanePrzypiete = data.settings.get('restoreSessionPrzypiete', null);
+    const przypieteOkna = (i, lista) => {
+      const n = Array.isArray(zapisanePrzypiete) ? zapisanePrzypiete[i] : 0;
+      return Number.isInteger(n) && n > 0 ? Math.min(n, lista.length) : 0;
+    };
     /* Start z linkiem z innego programu (Nazuna jako domyslna przegladarka)
        nie moze pomijac przywracania - inaczej okno mialo jedna karte, a po
        zamknieciu ta jedna karta nadpisywala zapisana sesje i reszta kart
@@ -360,8 +369,23 @@ if (!gotLock) {
         initial = [...saved, ...startUrls];
         // Karta, na ktorej skonczono. Zapis plaski ze starszych wersji nie ma tej informacji.
         aktywna = startUrls.length ? saved.length : (poprawne.length ? aktywnaOkna(0, saved) : 0);
+        if (poprawne.length) przypiete = przypieteOkna(0, saved);
       }
-      dodatkoweOkna = poprawne.slice(1).map((urls, i) => ({ urls, aktywna: aktywnaOkna(i + 1, urls) }));
+      dodatkoweOkna = poprawne.slice(1).map((urls, i) => ({ urls, aktywna: aktywnaOkna(i + 1, urls), przypiete: przypieteOkna(i + 1, urls) }));
+    } else if (!tylkoPrywatne) {
+      // Bez przywracania sesji: same karty przypiete glownego okna, a za nimi
+      // zwykly start (linki z innego programu, strona startowa albo nowa karta).
+      const okna = data.settings.get('restoreSessionOkna', null);
+      const pierwsze = Array.isArray(okna) && Array.isArray(okna[0]) ? okna[0].filter((u) => typeof u === 'string' && u) : [];
+      // Lista okien musi zgadzac sie z plaska (patrz wyzej): inaczej zapis jest z innej wersji.
+      const zgodne = JSON.stringify(pierwsze) === JSON.stringify(data.settings.get('restoreSession', null));
+      const ile = zgodne ? przypieteOkna(0, pierwsze) : 0;
+      if (ile > 0) {
+        const dalej = startUrls.length ? startUrls : [startup === 'homepage' ? (data.settings.get('homepage', W.NEW_TAB) || W.NEW_TAB) : W.NEW_TAB];
+        initial = [...pierwsze.slice(0, ile), ...dalej];
+        przypiete = ile;
+        aktywna = ile;
+      }
     }
     if (!initial.length && startup === 'homepage') initial = [data.settings.get('homepage', W.NEW_TAB)];
 
@@ -384,7 +408,7 @@ if (!gotLock) {
       if (!startUrls.length) aktywna = initial.length - 1;
     }
     W.ustawMotywStron(); // strony dostaja ciemny/jasny tryb zgodny z wygladem Nazuny
-    W.createWindow(tylkoPrywatne ? { isPrivate: true } : { urls: initial, aktywna });
+    W.createWindow(tylkoPrywatne ? { isPrivate: true } : { urls: initial, aktywna, przypiete });
     // Linki nie trafiaja do okna prywatnego - dostaja jedno zwykle okno.
     if (tylkoPrywatne && linkiZKolejki.length) W.createWindow({ urls: linkiZKolejki });
     starttrace.znacznik('po createWindow (okno jeszcze niewidoczne - buduje sie async)');
