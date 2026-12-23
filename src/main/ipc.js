@@ -636,6 +636,14 @@ const handlers = {
     const result = await security.refresh(true);
     return { ...result, status: security.status() };
   },
+  /* Obraz w obrazie. 'pip.wideo' przychodzi z dowolnej strony i ramki
+     (preload/web.js): jest na niej film do wyjecia albo juz go nie ma. Zapala
+     albo gasi przycisk w pasku; okienko otwiera juz tylko pasek i menu filmu. */
+  'pip.wideo': (win, p, sender, ramka) => {
+    const tab = sender && win.tabs.find((t) => t.wc === sender);
+    if (tab) tab.zglosWideo(!!(p && p.jest), ramka);
+  },
+  'pip.przelacz': (win, _p, sender) => { if (sender === win.shell) win.przelaczPip(); },
   /* Blokada autoodtwarzania. 'autoplay.blok' przychodzi z dowolnej strony
      (preload/web.js), nie niesie zadnych danych i tylko zapala znacznik na
      karcie nadawcy, po ktorym pasek pokazuje przycisk. Wyjatek ustawia juz
@@ -833,7 +841,7 @@ async function reloadExtensions() {
    po prawdziwej ramce nadawcy, ktorej strona nie podrobi. Pasek przegladarki
    (shell) przechodzi zawsze, a z dowolnej strony tylko srodkowy klik w link
    (patrz auxclick w preload/web.js). */
-const Z_KAZDEJ_STRONY = new Set(['link.middleClick', 'hasla.zgloszenie', 'hasla.pole', 'hasla.poleZamknij', 'hasla.sam', 'autoplay.blok']);
+const Z_KAZDEJ_STRONY = new Set(['link.middleClick', 'hasla.zgloszenie', 'hasla.pole', 'hasla.poleZamknij', 'hasla.sam', 'autoplay.blok', 'pip.wideo']);
 // Tresc wybranego pliku z haslami czekajaca na haslo do pliku (patrz 'hasla.import').
 const importHaselCzeka = new Map();
 

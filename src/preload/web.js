@@ -684,6 +684,40 @@ if (!internal && autoplayBlok) {
   } catch (_) {}
 }
 
+/* ------------------------------------------------------- obraz w obrazie
+   Pasek adresu pokazuje przycisk "Obraz w obrazie", gdy na stronie jest film,
+   ktory warto wyjac do osobnego okienka. Tu tylko informacja "jest / nie ma"
+   dla procesu glownego, wysylana przy zmianie. Liczy sie film wczytany, o
+   sensownym rozmiarze i dluzszy niz pol minuty (albo transmisja na zywo) -
+   bez krotkich petli w tle i miniatur, podobnie jak w Firefoksie. Samo
+   otwarcie okienka robi proces glowny (przelaczPip w window.js). */
+try {
+  if (/^https?:$/i.test(String(location.protocol))) {
+    let zgloszone = null;
+    let zegar = null;
+    const nadajeSie = (v) => v.videoWidth >= 160 && v.videoHeight >= 120 && v.readyState >= 2 && !v.ended
+      && (v.duration === Infinity || v.duration >= 30);
+    const sprawdz = () => {
+      zegar = null;
+      let jest = false;
+      try {
+        if (document.pictureInPictureElement) jest = true;
+        else for (const v of document.querySelectorAll('video')) { if (nadajeSie(v)) { jest = true; break; } }
+      } catch (_) {}
+      if (jest === zgloszone) return;
+      zgloszone = jest;
+      try { ipcRenderer.send('nazuna:send', 'pip.wideo', { jest }); } catch (_) {}
+    };
+    const zaChwile = (e) => {
+      if (e && !(e.target instanceof HTMLVideoElement)) return;
+      if (!zegar) zegar = setTimeout(sprawdz, 300);
+    };
+    for (const typ of ['loadeddata', 'playing', 'ended', 'emptied', 'durationchange', 'enterpictureinpicture', 'leavepictureinpicture']) {
+      document.addEventListener(typ, zaChwile, true);
+    }
+  }
+} catch (_) {}
+
 /* ------------------------------------------------------------ menedzer hasel
    Rozpoznawanie formularzy logowania na stronach (patrz main/haslaStrony.js).
    Ten kod dziala w odizolowanym swiecie skryptu wstepnego: widzi dokument

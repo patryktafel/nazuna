@@ -57,6 +57,27 @@ function pageFlags(partition) {
   return flags;
 }
 
+/* Obraz w obrazie: kod wykonywany w ramce z filmem, z uprawnieniem "dzialanie
+   uzytkownika" (inaczej silnik odmawia otwarcia okienka). Gdy okienko juz
+   jest, zamyka je. Wybiera najwiekszy film, z pierwszenstwem dla grajacego.
+   Atrybut disablepictureinpicture, ktorym strona wylacza te funkcje, jest
+   zdejmowany - tak samo robi Firefox, ktory pokazuje wlasny przycisk mimo
+   zakazu strony. */
+const KOD_PIP = `(async () => { try {
+  if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return 'zamkniety'; }
+  let wybrany = null, waga = 0;
+  for (const v of document.querySelectorAll('video')) {
+    if (!(v.videoWidth > 0) || v.readyState < 1) continue;
+    const r = v.getBoundingClientRect();
+    const w = Math.max(1, r.width * r.height) * (v.paused ? 1 : 4);
+    if (w > waga) { waga = w; wybrany = v; }
+  }
+  if (!wybrany) return 'brak';
+  try { if (wybrany.disablePictureInPicture) { wybrany.disablePictureInPicture = false; wybrany.removeAttribute('disablepictureinpicture'); } } catch (_) {}
+  await wybrany.requestPictureInPicture();
+  return 'otwarty';
+} catch (e) { return 'blad:' + ((e && e.name) || ''); } })()`;
+
 /* Blokada autoodtwarzania z dzwiekiem, jak "Blokuj dzwiek" w Firefoksie.
    Blokuje sam silnik (autoplayPolicy karty): nagranie z dzwiekiem rusza dopiero,
    gdy uzytkownik kliknal albo nacisnal klawisz na stronie; nagrania bez dzwieku
@@ -404,6 +425,8 @@ class Tab {
     this.pasek = false;
     // Strona probowala ruszyc z dzwiekiem i silnik odmowil (zgloszenie z preload/web.js).
     this.autoplayBlok = false;
+    // Ramki strony, ktore zglosily film nadajacy sie do "obrazu w obrazie".
+    this.ramkiZWideo = new Set();
     this.audible = false;
     // Raz ustawione na true juz takie zostaje (patrz media-started-playing
     // nizej) - dzieki temu zapauzowany film nie wyglada dla usypianieCheck()
@@ -490,6 +513,8 @@ class Tab {
     this.sleeping = true;
     this.loading = false;
     this.pasek = false;
+    this.autoplayBlok = false;
+    this.ramkiZWideo.clear();
     this.audible = false;
   }
 
@@ -562,6 +587,16 @@ class Tab {
     okno.scheduleSync();
   }
 
+  /* Obraz w obrazie: ramka strony zglasza, ze ma film (albo ze juz go nie ma). */
+  zglosWideo(jest, ramka) {
+    let klucz = null;
+    try { klucz = ramka ? `${ramka.processId}:${ramka.routingId}` : null; } catch (_) {}
+    if (!klucz) return;
+    const mialo = this.ramkiZWideo.size > 0;
+    if (jest) this.ramkiZWideo.add(klucz); else this.ramkiZWideo.delete(klucz);
+    if (mialo !== this.ramkiZWideo.size > 0) this.owner.scheduleSync();
+  }
+
   wire() {
     const wc = this.wc;
     const sync = () => this.owner.scheduleSync();
@@ -605,6 +640,11 @@ class Tab {
        dokumencie, takze w ramkach (odtwarzacze osadzone). */
     wc.on('did-frame-navigate', (_e, url, _kod, _opis, glowna, pid, rid) => {
       if (glowna && this.autoplayBlok) { this.autoplayBlok = false; sync(); }
+      // Nowy dokument: film ze starego juz nie istnieje (strona zglosi nowy sama).
+      if (this.ramkiZWideo.size) {
+        if (glowna) this.ramkiZWideo.clear(); else this.ramkiZWideo.delete(`${pid}:${rid}`);
+        if (!this.ramkiZWideo.size) sync();
+      }
       if (!blokadaAutoodtwarzania()) return;
       let szczyt = '';
       try { szczyt = urls.hostOf(glowna ? url : wc.getURL()); } catch (_) {}
@@ -2192,6 +2232,26 @@ class AppWindow {
     broadcastAll('bookmarks:changed');
   }
 
+  /* Obraz w obrazie dla aktywnej karty: otwiera okienko z filmem albo je
+     zamyka. Probuje po kolei ramek, ktore zglosily film, na koncu glownej. */
+  async przelaczPip(ramkaZMenu) {
+    const tab = this.activeTab();
+    if (!tab || !tab.wc || tab.wc.isDestroyed()) return 'brak';
+    const ramki = [];
+    if (ramkaZMenu) ramki.push(ramkaZMenu);
+    for (const klucz of tab.ramkiZWideo) {
+      const [pid, rid] = klucz.split(':').map(Number);
+      try { const r = webFrameMain.fromId(pid, rid); if (r) ramki.push(r); else tab.ramkiZWideo.delete(klucz); } catch (_) {}
+    }
+    try { ramki.push(tab.wc.mainFrame); } catch (_) {}
+    let wynik = 'brak';
+    for (const ramka of ramki) {
+      try { wynik = await ramka.executeJavaScript(KOD_PIP, true); } catch (_) { wynik = 'blad:'; }
+      if (wynik === 'otwarty' || wynik === 'zamkniety') break;
+    }
+    return wynik;
+  }
+
   /* Wyjatek od blokady autoodtwarzania dla strony z aktywnej karty. Po
      przyznaniu karta wczytuje sie od nowa: zablokowane nagranie samo juz nie
      ruszy, a nowy dokument dostaje aktywacje. */
@@ -2317,6 +2377,8 @@ class AppWindow {
       // Przycisk autoodtwarzania w pasku adresu: widoczny, gdy cos zablokowano
       // albo strona ma wyjatek (patrz renderToolbar w shell.js).
       autoplay: active && blokadaAutoodtwarzania() ? { blok: !!active.autoplayBlok, wyjatek: autoplayWyjatek(this, host) } : null,
+      // Przycisk "Obraz w obrazie": na stronie jest film do wyjecia.
+      pip: active ? active.ramkiZWideo.size > 0 : false,
       canGoBack: active && !active.wc.isDestroyed() ? moznaWstecz(active.wc) : false,
       canGoForward: active && !active.wc.isDestroyed() ? moznaDalej(active.wc) : false,
       bookmarked: active ? wMenuZakladek(active.displayUrl) : false,
@@ -2458,6 +2520,7 @@ function buildContextMenu(appWindow, tab, params) {
     sep();
   }
   if (params.mediaType === 'video' || params.mediaType === 'audio') {
+    if (params.mediaType === 'video') add({ id: 'pip', label: 'Obraz w obrazie' });
     add({ id: 'copy-media-url', label: 'Kopiuj adres multimediów' });
     add({ id: 'save-media', label: 'Zapisz jako...' });
     sep();
@@ -2506,6 +2569,7 @@ function runContextAction(appWindow, id) {
     case 'copy-link': clipboard.writeText(params.linkURL); break;
     case 'save-link': downloads.zapiszJako(wc); wc.downloadURL(params.linkURL); break;
     case 'open-image': appWindow.newTab({ url: params.srcURL, background: true }); break;
+    case 'pip': appWindow.przelaczPip(params.frame || null); break;
     case 'copy-image': wc.copyImageAt(params.x, params.y); break;
     case 'copy-image-url': clipboard.writeText(params.srcURL); break;
     case 'save-image': case 'save-media': downloads.zapiszJako(wc); wc.downloadURL(params.srcURL); break;

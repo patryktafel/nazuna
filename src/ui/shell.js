@@ -79,6 +79,7 @@ const el = {
   star: $('#star'),
   shield: $('#shield'),
   autoplay: $('#autoplay'),
+  pip: $('#pip'),
   webstoreInstall: $('#webstoreInstall'),
   zoomChip: $('#zoomChip'),
   extSlot: $('#extSlot'),
@@ -125,6 +126,7 @@ setIcon($('#max'), 'maximize');
 setIcon($('#close'), 'close');
 setIcon(el.star, 'star');
 setIcon(el.shield, 'shield');
+setIcon(el.pip, 'pip');
 setIcon(el.webstoreInstall, 'puzzle');
 setIcon(el.lock, 'globe');
 setIcon($('#findPrev'), 'chevronUp');
@@ -885,6 +887,9 @@ function renderToolbar() {
   }
   prevBookmarked = !!state.bookmarked;
   prevBookmarkedTabId = state.activeTabId;
+
+  // Obraz w obrazie: przycisk tylko na stronie z filmem.
+  el.pip.hidden = !state.pip;
 
   /* Autoodtwarzanie: przycisk jest tylko wtedy, gdy na tej stronie cos zostalo
      zatrzymane albo strona ma wyjatek - tak jak ikona w pasku Firefoksa. */
@@ -2069,7 +2074,7 @@ function contextIcon(id) {
   const map = {
     'open-link-tab': 'plus', 'open-link-window': 'window', 'open-link-private': 'incognito',
     'copy-link': 'copy', 'save-link': 'download', 'open-image': 'plus', 'copy-image': 'copy',
-    'copy-image-url': 'copy', 'save-image': 'download', 'save-media': 'download', 'copy-media-url': 'copy',
+    'copy-image-url': 'copy', 'save-image': 'download', 'save-media': 'download', 'copy-media-url': 'copy', pip: 'pip',
     undo: 'back', redo: 'forward', cut: 'x', copy: 'copy', paste: 'clipboard', 'select-all': 'check',
     'search-selection': 'search', back: 'back', forward: 'forward', reload: 'reload',
     'save-page': 'download', print: 'print', inspect: 'code'
@@ -2245,6 +2250,7 @@ $('#downloads').addEventListener('click', async () => {
 el.star.addEventListener('click', () => api.send('bookmarks.toggle'));
 el.shield.addEventListener('click', () => (popover && popover.name === 'shield' ? closePopover() : shieldMenu()));
 el.autoplay.addEventListener('click', () => (popover && popover.name === 'autoplay' ? closePopover() : autoplayMenu()));
+el.pip.addEventListener('click', () => api.send('pip.przelacz'));
 
 async function installFromWebstorePage() {
   if (el.webstoreInstall.classList.contains('busy')) return;
