@@ -8,7 +8,7 @@ const https = require('https');
 const crypto = require('crypto');
 const { pipeline } = require('stream');
 
-const WERSJA = '44.10.1';
+const WERSJA = '44.11.6';
 
 /* Oczekiwane SHA-256 paczek dla WERSJA (z SHASUMS256.txt wydania castLabs,
    sprawdzone na pobranym pliku). Silnik wchodzi do podpisanego instalatora i
@@ -16,6 +16,10 @@ const WERSJA = '44.10.1';
    lezy w wydaniu na GitHubie. Przy zmianie WERSJA trzeba tu wpisac nowe sumy:
    bez nich skrypt przerwie, a w komunikacie poda sume pobranego pliku. */
 const SUMY = {
+  '44.11.6': {
+    'win32-x64': 'd02658153ba7890204b3e87bd3feb822df6e95811a9c2294e52c30184d3268a3',
+    'linux-x64': '86229c37cdd0f020805d9ece73d568b12d62a0fdb8f568ed75c672b5ea56a2e5'
+  },
   '44.10.1': {
     'win32-x64': 'f118d8b611998270acfdc85872d12203035078f07252a761822e9324223302e6',
     'linux-x64': 'ee726ff1e8db21a1975b827063cb9d1f6fd024122d6ae07da4661451a00daa93'
