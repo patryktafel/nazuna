@@ -1,0 +1,277 @@
+/* Wyglad "Ginsekai" - zimowa stacja i pociag w zasniezonej dolinie, DZIEN i NOC.
+   Zbudowany NA Lawendowej mgle (ten sam uklad: zegar, pigulki, karty), tylko inne
+   kolory i obraz doliny na nowej karcie. Dziala, gdy <html> ma data-motyw="mgla"
+   i data-ginsekai="dzien" albo "noc" (ustawiaja shell.js, pagekit.js, newtab.js,
+   toast.js, pdf.js, textview.js, gdy wyglad === 'ginsekai'; pora z ustawienia
+   ginsekaiTryb: dzien | noc | auto = razem ze sloncem/ksiezycem). W oknie prywatnym
+   data-ginsekai NIE jest ustawiane - okno prywatne zostaje noc + turkus.
+   Dzien: sniezny pasek, akcent indygo. Noc: granat, akcent lodowy niebieski.
+   Obrazy: ginsekai-dzien.webp / ginsekai-noc.webp. */
+
+/* =================================================================== DZIEN */
+:root[data-motyw="mgla"][data-ginsekai="dzien"] {
+  --bg:            #eef2f7;
+  --bg-raised:     #f7f9fc;
+  --chrome-top:    #e6ebf2;
+  --chrome-bottom: #edf1f6;
+  --surface:       #ffffff;
+  --surface-2:     #eef2f8;
+  --surface-3:     #dde5f0;
+  --border:        rgba(29, 36, 51, 0.10);
+  --border-strong: rgba(29, 36, 51, 0.18);
+  --text:          #1d2433;
+  --text-dim:      #4a556b;
+  --text-faint:    #68738a;
+  --danger:        #b3261e;
+  --ok:            #6b7d2a;
+  --warn:          #a8620c;
+  --on-accent:     #ffffff;
+  --sel-text:      #1d2433;
+  --tint: 29, 36, 51;
+  --sink: 255, 255, 255;
+  --chrome-line:   rgba(60, 80, 120, 0.18);
+  --chrome-glow:   rgba(60, 80, 120, 0.10);
+  --shadow-float:  0 1px 0 #d5deea, 0 16px 36px rgba(40, 60, 100, .10);
+  --shadow-panel:  0 1px 0 #d5deea, 0 22px 50px rgba(40, 60, 100, .16);
+  --aurora-1:      rgba(200, 216, 240, .55);
+  --aurora-2:      rgba(214, 226, 244, .45);
+  --aurora-3:      rgba(190, 208, 236, .35);
+  --aurora-opacity: .7;
+  --aurora-opacity-3: .5;
+  --glass:      rgba(255, 255, 255, 0.94);
+  --glass-soft: rgba(255, 255, 255, 0.80);
+  --accent:        #3d5a9e;
+  --accent-strong: #2f4882;
+  --accent-dim:    rgba(61, 90, 158, 0.12);
+  --accent-ring:   rgba(61, 90, 158, 0.28);
+  --radius-sm: 8px;
+  --radius:    10px;
+  --radius-lg: 14px;
+  color-scheme: light;
+}
+/* body:not(:has(> #chrome)) - pelne tlo tylko dla stron. Warstwa paska (shell.html,
+   <body> z #chrome) MUSI zostac przezroczysta: przy otwartym menu rozciaga sie na cale
+   okno i pelne tlo zaslanialo strone. */
+:root[data-motyw="mgla"][data-ginsekai="dzien"] body:not(:has(> #chrome)),
+:root[data-motyw="mgla"][data-ginsekai="dzien"] #chrome {
+  background-color: var(--bg);
+}
+:root[data-motyw="mgla"][data-ginsekai="dzien"] #chrome { background-color: var(--chrome-top); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] ::selection { background: rgba(61, 90, 158, .2); color: #1d2433; }
+
+/* ---- pasek: jasne karty i pole adresu (zamiast ciemnego szkla) */
+:root[data-motyw="mgla"][data-ginsekai="dzien"] #chrome { border-bottom: 1px solid #d5deea; box-shadow: 0 8px 22px -20px rgba(40, 60, 100, .6); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .tab:hover { background: rgba(29, 36, 51, 0.05); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .tab.active { background: #ffffff; box-shadow: 0 1px 0 #d5deea, 0 6px 16px -10px rgba(40, 60, 100, .45); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .tabs.przewijane .tab-add { background: var(--chrome-top); box-shadow: -10px 0 10px -4px var(--chrome-top); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .toolbar { background: rgba(255, 255, 255, 0.6); box-shadow: inset 0 0 0 1px #d5deea; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .tool:hover { background: rgba(29, 36, 51, 0.06); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .omnibox { background: #ffffff; border-color: #d5deea; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .omnibox:hover { background: #ffffff; border-color: #bcc9db; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .omnibox:focus-within { background: #ffffff; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .bm:hover { background: rgba(29, 36, 51, 0.06); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .panel { background: rgba(255, 255, 255, 0.98); border-color: #d5deea; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .menu-item:hover, :root[data-motyw="mgla"][data-ginsekai="dzien"] .menu-item.hover { background: rgba(61, 90, 158, 0.08); }
+
+/* ---- strony nazuna:// : jasne karty */
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .page-head { background: linear-gradient(180deg, rgba(238, 242, 247, .92), rgba(238, 242, 247, .7)); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .page-head h1 .icon,
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .card > h2 > .ust-ikona { box-shadow: inset 0 0 0 1px rgba(61, 90, 158, .18); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .card {
+  background: #ffffff; border-color: #d5deea;
+  box-shadow: 0 1px 0 #d5deea, 0 18px 40px -30px rgba(40, 60, 100, .45);
+}
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .row { border-bottom-color: #e4eaf2; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .row.clickable:hover,
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .list-item:hover { background: rgba(29, 36, 51, 0.035); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .list-item { border-bottom-color: #e4eaf2; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .iconbtn:hover { background: rgba(29, 36, 51, 0.06); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .btn { background: #eef2f7; border-color: #d5deea; color: #1d2433; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .btn:hover { background: #e4eaf3; border-color: #bcc9db; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .btn.primary { background: #3d5a9e; border-color: #3d5a9e; color: #ffffff; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .btn.ghost:hover { background: rgba(29, 36, 51, 0.06); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .btn.danger { color: #b3261e; background: rgba(179, 38, 30, .06); border-color: rgba(179, 38, 30, .22); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .field, :root[data-motyw="mgla"][data-ginsekai="dzien"] select.field,
+:root[data-motyw="mgla"][data-ginsekai="dzien"] input[type="text"], :root[data-motyw="mgla"][data-ginsekai="dzien"] input[type="search"] {
+  background-color: #eef2f7; border-color: #d5deea; color: #1d2433;
+}
+:root[data-motyw="mgla"][data-ginsekai="dzien"] select.field {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a556b' stroke-width='2'><path d='M6 9l6 6 6-6'/></svg>");
+}
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .tag { background: rgba(29, 36, 51, 0.06); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .tag.low { color: #b3261e; background: rgba(179, 38, 30, .08); }
+/* nowa karta: kafelki jak biale kartoniki */
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .tile .glyph { background: #ffffff; box-shadow: 0 1px 0 #d5deea, 0 10px 22px -14px rgba(40, 60, 100, .5); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .tile:hover .glyph { background: #ffffff; box-shadow: 0 1px 0 #bcc9db, 0 14px 26px -12px rgba(40, 60, 100, .55); }
+/* powitanie */
+:root[data-motyw="mgla"][data-ginsekai="dzien"] body.powitanie { background: radial-gradient(900px 520px at 50% 14%, #ffffff 0%, var(--bg) 62%); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .row .sub, :root[data-motyw="mgla"][data-ginsekai="dzien"] .card .hint { color: #68738a; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] select, :root[data-motyw="mgla"][data-ginsekai="dzien"] input:not([type]),
+:root[data-motyw="mgla"][data-ginsekai="dzien"] input[type="url"] { background-color: #eef2f7 !important; border: 1px solid #d5deea !important; color: #1d2433 !important; box-shadow: none !important; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .switch .track { background: #d5deea; box-shadow: inset 0 0 0 1px #bcc9db; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .switch .thumb { background: #ffffff; box-shadow: 0 1px 3px rgba(40, 60, 100, .35); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .switch input:checked ~ .track { background: #3d5a9e; box-shadow: none; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .switch input:checked ~ .thumb { background: #ffffff; }
+
+
+/* ---- ostrzezenie (warning.html): jasna kartka z czerwona/bursztynowa obwodka */
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .err.danger {
+  --ostrz-rgb: 179, 38, 30;
+  background: linear-gradient(180deg, rgba(var(--ostrz-rgb), 0.06) 0%, transparent 55%), #ffffff;
+  box-shadow: 0 1px 0 #d5deea, 0 28px 60px -32px rgba(40, 60, 100, .45);
+}
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .err.danger:has(#proceed):not(:has(#details)) { --ostrz-rgb: 168, 98, 12; }
+
+/* ---- podglad PDF i tekstu (pdf.html, textview.html): jasny pasek narzedzi */
+:root[data-motyw="mgla"][data-ginsekai="dzien"] body { --text-faint: #68738a; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] #toolbar {
+  background: rgba(255, 255, 255, 0.92); border-color: #d5deea;
+  box-shadow: 0 1px 0 #d5deea, 0 14px 32px -20px rgba(40, 60, 100, .45);
+}
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .sep { background: #d5deea; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .tbtn:hover { background: rgba(29, 36, 51, 0.06); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .tytul-ikona { box-shadow: inset 0 0 0 1px rgba(61, 90, 158, .18); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] #code {
+  background: #ffffff; border-color: #d5deea;
+  box-shadow: 0 1px 0 #d5deea, 0 18px 40px -30px rgba(40, 60, 100, .45);
+}
+:root[data-motyw="mgla"][data-ginsekai="dzien"] #lines { border-right-color: #e4eaf2; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] #hasloPole { background: #eef2f7; border-color: #d5deea; color: #1d2433; }
+
+
+
+/* ---- dzien, pasek: gladkie sniezne tlo (bez ciemnej warstwy mgly), przezroczyste pole adresu */
+:root[data-motyw="mgla"][data-ginsekai="dzien"] body:not(:has(> #chrome)), :root[data-motyw="mgla"][data-ginsekai="dzien"] #chrome { background-image: none; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .omnibox input { background-color: transparent; border-color: transparent; }
+/* ---- dzien, nowa karta: dolina w sloncu, pola jak jasne matowe szklo */
+:root[data-motyw="mgla"][data-ginsekai="dzien"] body.newtab .aurora { background: #cfe0f0 url("ginsekai-dzien.webp") no-repeat center bottom / cover; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] body.newtab .aurora::before, :root[data-motyw="mgla"][data-ginsekai="dzien"] body.newtab .aurora::after, :root[data-motyw="mgla"][data-ginsekai="dzien"] body.newtab .aurora i { display: none; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .nt-czas { font-weight: 200; color: #1b2233; text-shadow: 0 1px 18px rgba(255, 255, 255, .7); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .nt-powitanie { color: #2a3348; text-shadow: 0 1px 10px rgba(255, 255, 255, .8); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] body.newtab .nt-logo { opacity: 1; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] body.newtab .nt-logo img { filter: drop-shadow(0 1px 3px rgba(60, 40, 90, .45)); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] body.newtab .nt-logo b { color: #2a3348; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .nt-search, :root[data-motyw="mgla"][data-ginsekai="dzien"] .nt-search:focus-within {
+  background: rgba(248, 251, 255, .66); border-color: transparent;
+  -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), 0 18px 40px -22px rgba(30, 50, 90, .6);
+}
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .nt-search:focus-within { box-shadow: inset 0 0 0 1px rgba(61, 90, 158, .6), 0 0 0 4px rgba(61, 90, 158, .2), 0 18px 40px -22px rgba(30, 50, 90, .6); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .nt-search input { background-color: transparent; border-color: transparent; color: #1d2433; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .nt-search input::placeholder { color: #4a556b; }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .tile { color: #1d2433; text-shadow: 0 1px 8px rgba(255, 255, 255, .9); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .tile .glyph, :root[data-motyw="mgla"][data-ginsekai="dzien"] .tile:hover .glyph {
+  background: rgba(255, 255, 255, .66); color: #2f4882;
+  -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .8), 0 8px 18px -12px rgba(30, 50, 90, .6);
+}
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .tile:hover .glyph { box-shadow: inset 0 0 0 1px rgba(61, 90, 158, .5), 0 12px 22px -12px rgba(30, 50, 90, .7); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .tile-add .glyph { background: rgba(255, 255, 255, .4); }
+:root[data-motyw="mgla"][data-ginsekai="dzien"] body.newtab .nt-licznik:not([hidden]) {
+  background: rgba(248, 251, 255, .7); color: #2a3348;
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7);
+}
+:root[data-motyw="mgla"][data-ginsekai="dzien"] .nt-foot .btn { background: rgba(248, 251, 255, .7); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+
+/* =================================================================== NOC */
+:root[data-motyw="mgla"][data-ginsekai="noc"] {
+  --bg: #070b18; --bg-raised: #0a0f1e; --chrome-top: #060a15; --chrome-bottom: #070b18;
+  --surface: #0e1424; --surface-2: #141c30; --surface-3: #1c2640;
+  --border: rgba(170, 200, 255, 0.08); --border-strong: rgba(170, 200, 255, 0.15);
+  --text: #eef3ff; --text-dim: #b9c4de; --text-faint: #8590ac;
+  --danger: #ff7a8a; --ok: #b9d68a; --warn: #f2bf6a; --on-accent: #0a1226; --sel-text: #ffffff;
+  --tint: 200, 220, 255; --sink: 0, 0, 0;
+  --chrome-line: rgba(0, 0, 0, .6); --chrome-glow: rgba(0, 0, 0, .8);
+  --aurora-1: rgba(40, 40, 110, .14); --aurora-2: rgba(0, 0, 0, 0); --aurora-3: rgba(130, 175, 255, .10);
+  --aurora-opacity: .5; --aurora-opacity-3: .4;
+  --glass: rgba(8, 12, 24, .95); --glass-soft: rgba(8, 12, 24, .82);
+  --shadow-float: 0 18px 40px rgba(0, 0, 0, .7); --shadow-panel: 0 22px 50px rgba(0, 0, 0, .8);
+  --accent: #a9c8ff; --accent-strong: #cfe0ff; --accent-dim: rgba(169, 200, 255, .14); --accent-ring: rgba(169, 200, 255, .35);
+  color-scheme: dark;
+}
+:root[data-motyw="mgla"][data-ginsekai="noc"] body:not(:has(> #chrome)), :root[data-motyw="mgla"][data-ginsekai="noc"] #chrome { background-color: var(--bg); background-image: none; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] #chrome { background-color: var(--chrome-top); border-bottom-color: rgba(170, 200, 255, .06); box-shadow: none; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] ::selection { background: rgba(169, 200, 255, .35); color: #ffffff; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .tab:hover { background: rgba(200, 220, 255, .05); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .tab.active { background: #141c30; box-shadow: inset 0 0 0 1px rgba(170, 200, 255, .10); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .tabs.przewijane .tab-add { background: var(--chrome-top); box-shadow: -10px 0 10px -4px var(--chrome-top); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .toolbar { background: #0b1020; box-shadow: inset 0 0 0 1px rgba(170, 200, 255, .08); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .tool:hover, :root[data-motyw="mgla"][data-ginsekai="noc"] .bm:hover { background: rgba(200, 220, 255, .06); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .omnibox, :root[data-motyw="mgla"][data-ginsekai="noc"] .omnibox:hover, :root[data-motyw="mgla"][data-ginsekai="noc"] .omnibox:focus-within { background: #04070f; border-color: rgba(170, 200, 255, .10); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .panel { background: rgba(10, 15, 28, .98); border-color: rgba(170, 200, 255, .10); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .menu-item:hover, :root[data-motyw="mgla"][data-ginsekai="noc"] .menu-item.hover { background: rgba(169, 200, 255, .10); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .nt-czas { color: #f4f8ff; text-shadow: 0 0 28px rgba(130, 175, 255, .25); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .nt-powitanie { color: #b9c4de; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .nt-search, :root[data-motyw="mgla"][data-ginsekai="noc"] .nt-search:focus-within { background: #0c1222; box-shadow: inset 0 0 0 1px rgba(170, 200, 255, .12), 0 16px 34px -20px rgba(0, 0, 0, .9); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .nt-search input, :root[data-motyw="mgla"][data-ginsekai="noc"] input[type="text"], :root[data-motyw="mgla"][data-ginsekai="noc"] input[type="search"] { background-color: transparent; color: #eef3ff; border-color: transparent; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .tile .glyph { background: #141c30; box-shadow: inset 0 0 0 1px rgba(170, 200, 255, .10), 0 10px 22px -14px rgba(0, 0, 0, .9); color: #a9c8ff; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .tile:hover .glyph { background: #141c30; box-shadow: inset 0 0 0 1px rgba(169, 200, 255, .45), 0 0 22px -6px rgba(130, 175, 255, .5); }
+/* czarne ikony stron (GitHub, Spotify...) znikalyby na czerni - delikatna jasna obwodka */
+:root[data-motyw="mgla"][data-ginsekai="noc"] .tile .glyph img { filter: drop-shadow(0 0 1px rgba(255, 255, 255, .55)) drop-shadow(0 0 1px rgba(255, 255, 255, .35)); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .nt-licznik:not([hidden]) { background: rgba(170, 200, 255, .05); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .page-head { background: linear-gradient(180deg, rgba(7, 11, 24, .95), rgba(7, 11, 24, .75)); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .page-head h1 .icon, :root[data-motyw="mgla"][data-ginsekai="noc"] .card > h2 > .ust-ikona { box-shadow: inset 0 0 0 1px rgba(169, 200, 255, .22); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .card { background: #0c1222; border-color: rgba(170, 200, 255, .08); box-shadow: 0 18px 40px -28px rgba(0, 0, 0, .9); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .row, :root[data-motyw="mgla"][data-ginsekai="noc"] .list-item { border-bottom-color: rgba(170, 200, 255, .06); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .row.clickable:hover, :root[data-motyw="mgla"][data-ginsekai="noc"] .list-item:hover { background: rgba(200, 220, 255, .04); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .iconbtn:hover { background: rgba(200, 220, 255, .07); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .row .sub, :root[data-motyw="mgla"][data-ginsekai="noc"] .card .hint { color: #8590ac; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .btn { background: #141c30; border-color: rgba(170, 200, 255, .14); color: #eef3ff; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .btn:hover { background: #1c2640; border-color: rgba(170, 200, 255, .22); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .btn.primary { background: #a9c8ff; border-color: #a9c8ff; color: #0a1226; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .btn.ghost:hover { background: rgba(200, 220, 255, .07); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .btn.danger { color: #ff9aa6; background: rgba(255, 122, 138, .08); border-color: rgba(255, 122, 138, .25); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .field, :root[data-motyw="mgla"][data-ginsekai="noc"] select.field { background-color: #060a14; border-color: rgba(170, 200, 255, .14); color: #eef3ff; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] select, :root[data-motyw="mgla"][data-ginsekai="noc"] input:not([type]), :root[data-motyw="mgla"][data-ginsekai="noc"] input[type="url"] { background-color: #060a14 !important; border: 1px solid rgba(170, 200, 255, .14) !important; color: #eef3ff !important; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] select.field { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b9c4de' stroke-width='2'><path d='M6 9l6 6 6-6'/></svg>"); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .tag { background: rgba(200, 220, 255, .07); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .tag.low { color: #ff9aa6; background: rgba(255, 122, 138, .12); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .switch .track { background: #232e4a; box-shadow: none; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .switch .thumb { background: #eef3ff; box-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .switch input:checked ~ .track { background: #6f9cf0; box-shadow: 0 0 12px -2px rgba(130, 175, 255, .6); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .switch input:checked ~ .thumb { background: #f4f8ff; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] body.powitanie { background: radial-gradient(900px 520px at 50% 10%, #121a3a 0%, var(--bg) 62%); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .err.danger { background: linear-gradient(180deg, rgba(var(--ostrz-rgb), 0.10) 0%, transparent 55%), #0c1222; box-shadow: 0 28px 60px -32px rgba(0, 0, 0, .9); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .err.danger { --ostrz-rgb: 255, 122, 138; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .err.danger:has(#proceed):not(:has(#details)) { --ostrz-rgb: 242, 191, 106; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] body { --text-faint: #8590ac; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] #toolbar { background: rgba(10, 15, 28, .94); border-color: rgba(170, 200, 255, .10); box-shadow: 0 14px 32px -20px rgba(0, 0, 0, .9); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .sep { background: rgba(170, 200, 255, .12); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .tbtn:hover { background: rgba(200, 220, 255, .07); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .tytul-ikona { box-shadow: inset 0 0 0 1px rgba(169, 200, 255, .22); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] #code { background: #0c1222; border-color: rgba(170, 200, 255, .08); box-shadow: 0 18px 40px -28px rgba(0, 0, 0, .9); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] #lines { border-right-color: rgba(170, 200, 255, .08); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] #hasloPole { background: #060a14; border-color: rgba(170, 200, 255, .14); color: #eef3ff; }
+
+/* ---- noc, nowa karta: stacja i pociag noca, pola jak ciemne matowe szklo */
+:root[data-motyw="mgla"][data-ginsekai="noc"] body.newtab .aurora { background: #070b18 url("ginsekai-noc.webp") no-repeat center bottom / cover; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] body.newtab .aurora::before, :root[data-motyw="mgla"][data-ginsekai="noc"] body.newtab .aurora::after, :root[data-motyw="mgla"][data-ginsekai="noc"] body.newtab .aurora i { display: none; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .nt-czas { font-weight: 200; text-shadow: 0 2px 26px rgba(0, 0, 0, .9); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .nt-powitanie { color: #eef3ff; opacity: .88; text-shadow: 0 1px 10px #000; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] body.newtab .nt-logo { opacity: 1; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] body.newtab .nt-logo b { color: #eef3ff; text-shadow: 0 1px 14px rgba(0, 0, 0, .9); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .nt-search, :root[data-motyw="mgla"][data-ginsekai="noc"] .nt-search:focus-within {
+  background: rgba(8, 12, 28, .5); border-color: transparent;
+  -webkit-backdrop-filter: blur(22px) saturate(1.3); backdrop-filter: blur(22px) saturate(1.3);
+  box-shadow: inset 0 0 0 1px rgba(200, 220, 255, .17), inset 0 1px 0 rgba(255, 255, 255, .14), 0 18px 44px -20px #000;
+}
+:root[data-motyw="mgla"][data-ginsekai="noc"] .nt-search:focus-within { box-shadow: inset 0 0 0 1px rgba(169, 200, 255, .6), 0 0 0 4px rgba(169, 200, 255, .22), 0 18px 44px -20px #000; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .tile { color: #eef3ff; text-shadow: 0 1px 8px #000; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .tile .glyph, :root[data-motyw="mgla"][data-ginsekai="noc"] .tile:hover .glyph {
+  background: rgba(8, 12, 28, .5); color: #cfe0ff;
+  -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: inset 0 0 0 1px rgba(200, 220, 255, .17), 0 12px 26px -14px #000;
+}
+:root[data-motyw="mgla"][data-ginsekai="noc"] .tile:hover .glyph { box-shadow: inset 0 0 0 1px rgba(169, 200, 255, .55), 0 0 22px -6px rgba(130, 175, 255, .55); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .tile-add .glyph { background: rgba(8, 12, 28, .3); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] body.newtab .nt-licznik:not([hidden]) {
+  background: rgba(8, 12, 28, .5); color: #eef3ff;
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  box-shadow: inset 0 0 0 1px rgba(200, 220, 255, .12);
+}
+:root[data-motyw="mgla"][data-ginsekai="noc"] .nt-foot .btn { background: rgba(8, 12, 28, .5); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+/* ---- noc, pasek: aktywna karta z lodowa poswiata i kropka */
+:root[data-motyw="mgla"][data-ginsekai="noc"] .tab.active { background: rgba(169, 200, 255, .15); box-shadow: inset 0 0 0 1px rgba(170, 200, 255, .36); }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .tab.active::after { background: #a9c8ff; box-shadow: 0 0 8px #a9c8ff; }
+:root[data-motyw="mgla"][data-ginsekai="noc"] .toolbar { background: rgba(26, 34, 66, .62); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }

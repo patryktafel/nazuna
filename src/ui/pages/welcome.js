@@ -43,13 +43,14 @@ const KROKI = [
     tytul: () => powitanieWgPory(),
     opis: 'Kilka małych kroków i Nazuna będzie Twoja. Wszystko da się później zmienić w ustawieniach.',
     tresc: (n) => {
-      const w = ['klasyczny', 'washi', 'engawa', 'satoyama'].includes(cfg.values.wyglad) ? cfg.values.wyglad : 'mgla';
+      const w = ['klasyczny', 'washi', 'engawa', 'satoyama', 'ginsekai'].includes(cfg.values.wyglad) ? cfg.values.wyglad : 'mgla';
       return `<div class="pw-etykieta">Krok ${n} · Wybierz wygląd</div>
-        <div class="pw-karty piec">
+        <div class="pw-karty szesc">
           ${karta('wyglad:mgla', 'Lawendowa mgła', 'Miękkie kolory, szklany pasek', 'zdjecie mgla', w === 'mgla')}
           ${karta('wyglad:washi', 'Washi', 'Japoński ogród sakury, dzień i noc', 'zdjecie washi', w === 'washi')}
           ${karta('wyglad:engawa', 'Engawa', 'Ogród widziany z werandy, dzień i noc', 'zdjecie engawa', w === 'engawa')}
           ${karta('wyglad:satoyama', 'Satoyama', 'Wioska pod górą Fuji, dzień i festyn', 'zdjecie satoyama', w === 'satoyama')}
+          ${karta('wyglad:ginsekai', 'Ginsekai', 'Zimowa stacja i pociąg, dzień i noc', 'zdjecie ginsekai', w === 'ginsekai')}
           ${karta('wyglad:klasyczny', 'Klasyczny', 'Wygląd sprzed zmiany, jasny albo ciemny', 'zdjecie klasyczny', w === 'klasyczny')}
         </div>`;
     }
@@ -58,7 +59,9 @@ const KROKI = [
     tytul: () => 'Dopasuj kolory',
     // Okno prywatne ma zawsze swoje nocne kolory (data-prywatne nadpisuje
     // zestaw tla), wiec obietnica "od razu" tu by nie byla prawdziwa.
-    opis: () => (cfg.values.wyglad === 'satoyama'
+    opis: () => (cfg.values.wyglad === 'ginsekai'
+      ? 'Ginsekai ma dwie pory: zaśnieżoną dolinę w słońcu za dnia i stację w świetle lampy nocą. Automatycznie przełącza się razem ze słońcem i księżycem na pasku.'
+      : cfg.values.wyglad === 'satoyama'
       ? 'Satoyama ma dwie pory: wioskę w słońcu za dnia i wieczorny festyn z lampionami. Automatycznie przełącza się razem ze słońcem i księżycem na pasku.'
       : cfg.values.wyglad === 'engawa'
       ? 'Engawa ma dwie pory: ogród w słońcu za dnia i przy księżycu nocą. Automatycznie przełącza się razem ze słońcem i księżycem na pasku.'
@@ -76,6 +79,15 @@ const KROKI = [
             ${karta('washiTryb:dzien', 'Dzień', 'Kremowy papier i pastelowa sakura', 'zdjecie washi-dzien', t === 'dzien')}
             ${karta('washiTryb:noc', 'Noc', 'Głęboka czerń i świecąca sakura', 'zdjecie washi-noc', t === 'noc')}
             ${karta('washiTryb:auto', 'Automatycznie', 'Razem ze słońcem i księżycem na pasku', 'zdjecie washi', t === 'auto')}
+          </div>`;
+      }
+      if (cfg.values.wyglad === 'ginsekai') {
+        const t = cfg.values.ginsekaiTryb === 'dzien' || cfg.values.ginsekaiTryb === 'noc' ? cfg.values.ginsekaiTryb : 'auto';
+        return `<div class="pw-etykieta">Krok ${n} · Pora dnia</div>
+          <div class="pw-karty trzy">
+            ${karta('ginsekaiTryb:dzien', 'Dzień', 'Dolina w słońcu, pociąg na moście', 'zdjecie ginsekai-dzien', t === 'dzien')}
+            ${karta('ginsekaiTryb:noc', 'Noc', 'Światło lampy, okna pociągu i gwiazdy', 'zdjecie ginsekai-noc', t === 'noc')}
+            ${karta('ginsekaiTryb:auto', 'Automatycznie', 'Razem ze słońcem i księżycem na pasku', 'zdjecie ginsekai', t === 'auto')}
           </div>`;
       }
       if (cfg.values.wyglad === 'satoyama') {

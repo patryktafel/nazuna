@@ -76,8 +76,8 @@ const SEARCH_ENGINES = {
 /* Motyw, ktory faktycznie widac. Lawendowa mgla ma jedna, ciemna palete,
    wiec ustawienie jasny/ciemny/system dotyczy tylko wygladu Klasyczny.
    Washi zwraca 'mgla' (ten sam uklad), papierowe kolory daje data-washi.
-   Engawa i Satoyama tak samo: uklad mgly, kolory dnia albo nocy daje
-   data-engawa albo data-satoyama. */
+   Engawa, Satoyama i Ginsekai tak samo: uklad mgly, kolory dnia albo nocy
+   daje data-engawa, data-satoyama albo data-ginsekai. */
 function rozstrzygnijMotyw(ustawienie, wyglad = 'mgla') {
   if (wyglad !== 'klasyczny') return 'mgla';
   if (ustawienie === 'light') return 'jasny';
@@ -104,7 +104,9 @@ const TLA = {
   engawa: { okno: '#f4ecdd', wewnetrzne: '#f4ecdd' },
   engawaNoc: { okno: '#08080f', wewnetrzne: '#08080f' },
   satoyama: { okno: '#f3efe6', wewnetrzne: '#f3efe6' },
-  satoyamaNoc: { okno: '#0b0a1a', wewnetrzne: '#0b0a1a' }
+  satoyamaNoc: { okno: '#0b0a1a', wewnetrzne: '#0b0a1a' },
+  ginsekai: { okno: '#eef2f7', wewnetrzne: '#eef2f7' },
+  ginsekaiNoc: { okno: '#070b18', wewnetrzne: '#070b18' }
 };
 
 function resourcesDir() {

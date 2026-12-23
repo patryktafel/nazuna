@@ -77,6 +77,7 @@ function zastosujWyglad(s) {
   if (s.values && s.values.wyglad === 'washi' && !s.prywatne) root.dataset.washi = s.washiNoc ? 'noc' : 'dzien'; else delete root.dataset.washi;
   if (s.values && s.values.wyglad === 'engawa' && !s.prywatne) root.dataset.engawa = s.engawaNoc ? 'noc' : 'dzien'; else delete root.dataset.engawa;
   if (s.values && s.values.wyglad === 'satoyama' && !s.prywatne) root.dataset.satoyama = s.satoyamaNoc ? 'noc' : 'dzien'; else delete root.dataset.satoyama;
+  if (s.values && s.values.wyglad === 'ginsekai' && !s.prywatne) root.dataset.ginsekai = s.ginsekaiNoc ? 'noc' : 'dzien'; else delete root.dataset.ginsekai;
   // Okno prywatne: chlodniejsze tlo mgly (pages.css, data-prywatne).
   if (s.prywatne) root.dataset.prywatne = '1'; else delete root.dataset.prywatne;
   // Strony, ktore rysuja cos zaleznego od motywu (np. probki kolorow), musza

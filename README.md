@@ -7,7 +7,7 @@ Przeglądarka internetowa dla Windows i Linux (Ubuntu, Debian, Arch i pochodne),
 
 ## Co potrafi
 
-- **Pięć wyglądów:** Lawendowa mgła, Washi (japoński ogród sakury, za dnia i nocą), Engawa (japoński ogród widziany z werandy, za dnia i nocą), Satoyama (wioska pod górą Fuji, za dnia i w czasie wieczornego festynu) oraz Klasyczny. Nowa karta z zegarem, powitaniem i licznikiem zablokowanych elementów śledzących.
+- **Sześć wyglądów:** Lawendowa mgła, Washi (japoński ogród sakury, za dnia i nocą), Engawa (japoński ogród widziany z werandy, za dnia i nocą), Satoyama (wioska pod górą Fuji, za dnia i w czasie wieczornego festynu), Ginsekai (zimowa stacja i pociąg w zaśnieżonej dolinie, za dnia i nocą) oraz Klasyczny. Nowa karta z zegarem, powitaniem i licznikiem zablokowanych elementów śledzących.
 - **Prywatność od pierwszego uruchomienia:** wbudowany bloker reklam i śledzenia (listy Ghostery, tryb Bezpieczny i Agresywny), osobne ciasteczka dla każdej strony (jak Total Cookie Protection w Firefoksie), DNT i GPC, ochrona WebRTC, DNS przez HTTPS, zaburzanie odcisku przeglądarki (canvas, WebGL, audio), ostrzeżenia przed stronami z wirusami i wyłudzaniem haseł.
 - **Ochrona sieci lokalnej:** strona z internetu musi zapytać o zgodę, zanim połączy się z urządzeniami w sieci domowej albo z programami na komputerze.
 - **Okno prywatne,** które niczego nie zapisuje na dysku.

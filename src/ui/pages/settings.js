@@ -375,7 +375,7 @@ function render() {
   const lista = (opcje, wybrana) => opcje.map(([wartosc, nazwa]) => `<option value="${wartosc}" ${wybrana === wartosc ? 'selected' : ''}>${esc(nazwa)}</option>`).join('');
   const pora = (klucz) => (v[klucz] === 'dzien' || v[klucz] === 'noc' ? v[klucz] : 'auto');
   const PORY = [['auto', 'Automatycznie'], ['dzien', 'Dzień'], ['noc', 'Noc']];
-  const wygladMgla = v.wyglad !== 'klasyczny' && v.wyglad !== 'washi' && v.wyglad !== 'engawa' && v.wyglad !== 'satoyama';
+  const wygladMgla = v.wyglad !== 'klasyczny' && v.wyglad !== 'washi' && v.wyglad !== 'engawa' && v.wyglad !== 'satoyama' && v.wyglad !== 'ginsekai';
 
   const ogolne = `
     <div class="card" id="defaultBrowserCard">
@@ -416,9 +416,9 @@ function render() {
       ${naglowek('flower', 'Wygląd')}
       <div class="row">
         <div class="body"><div class="title">Wygląd przeglądarki</div>
-          <div class="sub">Lawendowa mgła to nowy wygląd Nazuny, Washi to japoński ogród sakury za dnia i nocą, Engawa to ogród widziany z werandy, też za dnia i nocą. Satoyama to wioska pod górą Fuji: dzień i wieczorny festyn. Klasyczny to wygląd sprzed zmiany</div></div>
+          <div class="sub">Lawendowa mgła to nowy wygląd Nazuny, Washi to japoński ogród sakury za dnia i nocą, Engawa to ogród widziany z werandy, też za dnia i nocą. Satoyama to wioska pod górą Fuji: dzień i wieczorny festyn. Ginsekai to zimowa stacja i pociąg w zaśnieżonej dolinie, za dnia i nocą. Klasyczny to wygląd sprzed zmiany</div></div>
         <div class="ctl"><select class="field" data-key="wyglad" style="width:170px">
-          ${lista([['mgla', 'Lawendowa mgła'], ['washi', 'Washi'], ['engawa', 'Engawa'], ['satoyama', 'Satoyama'], ['klasyczny', 'Klasyczny']], wygladMgla ? 'mgla' : v.wyglad)}
+          ${lista([['mgla', 'Lawendowa mgła'], ['washi', 'Washi'], ['engawa', 'Engawa'], ['satoyama', 'Satoyama'], ['ginsekai', 'Ginsekai'], ['klasyczny', 'Klasyczny']], wygladMgla ? 'mgla' : v.wyglad)}
         </select></div>
       </div>
       ${v.wyglad === 'washi' ? `<div class="row">
@@ -428,6 +428,10 @@ function render() {
       ${v.wyglad === 'satoyama' ? `<div class="row">
         <div class="body"><div class="title">Pora Satoyamy</div><div class="sub">Dzień to wioska w słońcu, noc to wieczorny festyn z lampionami. Automatycznie przełącza się razem ze słońcem i księżycem na pasku</div></div>
         <div class="ctl"><select class="field" data-key="satoyamaTryb" style="width:170px">${lista(PORY, pora('satoyamaTryb'))}</select></div>
+      </div>` : ''}
+      ${v.wyglad === 'ginsekai' ? `<div class="row">
+        <div class="body"><div class="title">Pora Ginsekai</div><div class="sub">Dzień to zaśnieżona dolina w słońcu, noc to stacja w świetle lampy i pociąg z oświetlonymi oknami. Automatycznie przełącza się razem ze słońcem i księżycem na pasku</div></div>
+        <div class="ctl"><select class="field" data-key="ginsekaiTryb" style="width:170px">${lista(PORY, pora('ginsekaiTryb'))}</select></div>
       </div>` : ''}
       ${v.wyglad === 'engawa' ? `<div class="row">
         <div class="body"><div class="title">Pora Engawy</div><div class="sub">Dzień to ogród w słońcu, noc to ogród przy księżycu. Automatycznie przełącza się razem ze słońcem i księżycem na pasku</div></div>
