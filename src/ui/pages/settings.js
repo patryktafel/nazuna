@@ -198,7 +198,8 @@ const NAZWY_ZGOD = {
   'window-management': 'Układ monitorów', 'window-placement': 'Układ monitorów',
   fileSystem: 'Dostęp do pliku lub folderu', 'file-system': 'Dostęp do pliku lub folderu',
   certyfikat: 'Otwieranie mimo błędu certyfikatu',
-  'zapis-hasla': 'Propozycja zapisania hasła'
+  'zapis-hasla': 'Propozycja zapisania hasła',
+  autoplay: 'Autoodtwarzanie z dźwiękiem'
 };
 function opisZgody(z) {
   let nazwa = NAZWY_ZGOD[z.rodzaj] || `Uprawnienie: ${z.rodzaj}`;
@@ -388,6 +389,10 @@ function render() {
       </div>
       ${toggleRow('slojkiCiasteczek', 'Osobne ciasteczka dla każdej strony', 'Jak w Firefoksie: osadzone elementy (przyciski Facebooka, reklamy, odtwarzacze) dostają osobne ciasteczka na każdej stronie, więc nie śledzą Cię między stronami. Zmiana działa po ponownym uruchomieniu Nazuny')}
       ${toggleRow('doNotTrack', 'Wysyłaj nagłówek Do Not Track', 'Prośba, żeby strony nie śledziły. Nie każda ja uszanuje')}
+    </div>
+    <div class="card">
+      ${naglowek('play', 'Autoodtwarzanie')}
+      ${toggleRow('blokadaAutoodtwarzania', 'Blokuj autoodtwarzanie z dźwiękiem', 'Filmy i nagrania z dźwiękiem nie ruszają same, dopóki czegoś nie klikniesz na stronie. Te bez dźwięku działają jak dotąd. Gdy coś zostanie zatrzymane, w pasku adresu pojawia się przycisk, którym można pozwolić tej jednej stronie; wyjątki są potem w dziale Zgody stron. Zmiana działa od nowej karty')}
     </div>
     <div class="card">
       ${naglowek('lock', 'Domykanie przecieków')}

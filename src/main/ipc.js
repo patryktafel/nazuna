@@ -636,6 +636,17 @@ const handlers = {
     const result = await security.refresh(true);
     return { ...result, status: security.status() };
   },
+  /* Blokada autoodtwarzania. 'autoplay.blok' przychodzi z dowolnej strony
+     (preload/web.js), nie niesie zadnych danych i tylko zapala znacznik na
+     karcie nadawcy, po ktorym pasek pokazuje przycisk. Wyjatek ustawia juz
+     wylacznie pasek. */
+  'autoplay.blok': (win, _p, sender) => {
+    const tab = sender && win.tabs.find((t) => t.wc === sender);
+    if (!tab || tab.autoplayBlok) return;
+    tab.autoplayBlok = true;
+    win.scheduleSync();
+  },
+  'autoplay.wyjatek': (win, p, sender) => { if (sender === win.shell) win.ustawAutoplay(!!(p && p.pozwol)); },
   'app.adblockSite': (win, p) => {
     win.closePopover();               // najpierw zwin okienko, dopiero potem przeladuj
     adblock.setSiteEnabled(p.host, p.enabled, win.isPrivate);
@@ -822,7 +833,7 @@ async function reloadExtensions() {
    po prawdziwej ramce nadawcy, ktorej strona nie podrobi. Pasek przegladarki
    (shell) przechodzi zawsze, a z dowolnej strony tylko srodkowy klik w link
    (patrz auxclick w preload/web.js). */
-const Z_KAZDEJ_STRONY = new Set(['link.middleClick', 'hasla.zgloszenie', 'hasla.pole', 'hasla.poleZamknij', 'hasla.sam']);
+const Z_KAZDEJ_STRONY = new Set(['link.middleClick', 'hasla.zgloszenie', 'hasla.pole', 'hasla.poleZamknij', 'hasla.sam', 'autoplay.blok']);
 // Tresc wybranego pliku z haslami czekajaca na haslo do pliku (patrz 'hasla.import').
 const importHaselCzeka = new Map();
 

@@ -27,6 +27,10 @@ const DEFAULT_SETTINGS = {
   // Strona z internetu musi dostac zgode, zanim polaczy sie z siecia lokalna
   // albo programem na tym komputerze (siecLokalna.js).
   ochronaSieciLokalnej: true,
+  // Nagrania z dzwiekiem nie ruszaja same, dopoki uzytkownik nie kliknie czegos
+  // na stronie (autoplayPolicy karty w window.js). Wyjatki dla stron: zgoda
+  // 'autoplay' w sites.json.
+  blokadaAutoodtwarzania: true,
   // Menedzer hasel: propozycja zapisu po zalogowaniu, podpowiedzi pod polem
   // logowania, wypelnianie bez pytania (domyslnie wylaczone).
   hasloZapis: true,

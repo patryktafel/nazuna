@@ -82,6 +82,10 @@ if (!internal) {
 let bezKluczy = false;
 try { bezKluczy = process.argv.indexOf('--nazuna-bez-kluczy') !== -1; } catch (_) {}
 
+// Blokada autoodtwarzania wlaczona dla tej karty (patrz politykaAutoodtwarzania w window.js).
+let autoplayBlok = false;
+try { autoplayBlok = process.argv.indexOf('--nazuna-autoplay-blok') !== -1; } catch (_) {}
+
 // Ziarno do domykania odcisku przegladarki - patrz fpSeed w window.js. Puste,
 // gdy uzytkownik wylaczyl ochrone w Ustawieniach (fingerprintProtection).
 let fpSeed = '';
@@ -145,6 +149,7 @@ if (!internal) {
   const FP_SEED = ${JSON.stringify(fpSeed)};
   const NA_LINUX = ${process.platform === 'linux'};
   const ZNACZNIK_CIASTECZEK = ${JSON.stringify(znacznikCiasteczek)};
+  const AUTOPLAY_BLOK = ${JSON.stringify(autoplayBlok)};
   const CHROME = 'Google Chrome';
   const MAJOR = '${MAJOR}';
   const FULL = '${FULL}';
@@ -603,8 +608,80 @@ if (!internal) {
       }));
     }
   } catch (_) {}
+
+  /* --- Blokada autoodtwarzania: sygnal dla paska ---------------------------
+     Blokuje sam silnik. Tu tylko wiadomosc, ze strona chciala ruszyc z
+     dzwiekiem i dostala odmowe - po niej w pasku adresu pojawia sie przycisk
+     z wyjatkiem dla strony. Dwa przypadki: wywolanie play(), ktore silnik
+     odrzuca bledem NotAllowedError, oraz atrybut autoplay, przy ktorym
+     element po prostu nie rusza. Po pierwszym dzialaniu uzytkownika na
+     stronie niczego juz nie sprawdzamy.
+     Strona z wyjatkiem dostaje aktywacje z procesu glownego chwile po
+     wczytaniu dokumentu, a skrypt strony moze zdazyc wywolac play() wczesniej.
+     Dlatego odrzucone elementy sa pamietane i po zdarzeniu
+     'nazuna-autoplay-wolno' (wysyla je proces glowny razem z aktywacja)
+     ruszaja ponownie. */
+  if (AUTOPLAY_BLOK) try {
+    let zgloszone = false;
+    const odrzucone = new Set();
+    const zapamietaj = (m) => { try { if (odrzucone.size < 24) odrzucone.add(m); } catch (_) {} };
+    const aktywna = () => { try { return !!navigator.userActivation.hasBeenActive; } catch (_) { return false; } };
+    const zglos = () => {
+      if (zgloszone) return;
+      zgloszone = true;
+      try { document.dispatchEvent(new CustomEvent('nazuna-autoplay-blok')); } catch (_) {}
+    };
+    const stary = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'play');
+    if (stary && typeof stary.value === 'function') {
+      const nowy = Object.getOwnPropertyDescriptor({
+        play() {
+          const wynik = stary.value.apply(this, arguments);
+          try {
+            if (!aktywna() && wynik && typeof wynik.then === 'function') {
+              const element = this;
+              wynik.then(undefined, (blad) => { if (blad && blad.name === 'NotAllowedError') { zapamietaj(element); zglos(); } });
+            }
+          } catch (_) {}
+          return wynik;
+        }
+      }, 'play');
+      nowy.enumerable = stary.enumerable;
+      Object.defineProperty(HTMLMediaElement.prototype, 'play', nowy);
+    }
+    document.addEventListener('canplay', (zdarzenie) => {
+      try {
+        const m = zdarzenie.target;
+        if (aktywna() || !(m instanceof HTMLMediaElement)) return;
+        if (m.autoplay && m.paused && !m.muted && m.volume > 0) { zapamietaj(m); zglos(); }
+      } catch (_) {}
+    }, true);
+    if (stary && typeof stary.value === 'function') {
+      document.addEventListener('nazuna-autoplay-wolno', () => {
+        for (const m of odrzucone) {
+          try { if (m.isConnected && m.paused) stary.value.call(m).then(undefined, () => {}); } catch (_) {}
+        }
+        odrzucone.clear();
+      }, true);
+    }
+  } catch (_) {}
 })();`;
   try { webFrame.executeJavaScript(script).catch(() => {}); } catch (_) {}
+}
+
+/* ------------------------------------------------- blokada autoodtwarzania
+   Skrypt strony (wyzej) daje znac zdarzeniem w dokumencie, ze silnik odmowil
+   odtwarzania z dzwiekiem. Stad idzie to do procesu glownego: jedna wiadomosc
+   na dokument, bez zadnych danych. Strona moze takie zdarzenie udac - skutek
+   to najwyzej przycisk w pasku adresu. */
+if (!internal && autoplayBlok) {
+  try {
+    let wyslane = false;
+    document.addEventListener('nazuna-autoplay-blok', () => {
+      if (wyslane) return;
+      wyslane = true;
+      try { ipcRenderer.send('nazuna:send', 'autoplay.blok', {}); } catch (_) {}
+    }, true);
+  } catch (_) {}
 }
 
 /* ------------------------------------------------------------ menedzer hasel

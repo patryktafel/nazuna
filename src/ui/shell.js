@@ -78,6 +78,7 @@ const el = {
   lockLabel: $('#lockLabel'),
   star: $('#star'),
   shield: $('#shield'),
+  autoplay: $('#autoplay'),
   webstoreInstall: $('#webstoreInstall'),
   zoomChip: $('#zoomChip'),
   extSlot: $('#extSlot'),
@@ -173,11 +174,11 @@ function closePopover(silent) {
 /* Panele z pozycjami do chodzenia strzalkami. Bez 'context' (fokus zostaje w polu,
    do ktorego ma trafic Wklej), 'omni' (fokus zostaje w pasku adresu) i okienek
    z pytaniem (zgoda nie moze dostac fokusu, zeby nikt nie zatwierdzil jej Enterem). */
-const PANELE_KLAWIATURY = new Set(['menu', 'tabmenu', 'extmenu', 'extwiecej', 'bmfolder', 'bmwiecej', 'bmbarmenu', 'bmmenu', 'shield', 'bookmarks', 'downloads']);
+const PANELE_KLAWIATURY = new Set(['menu', 'tabmenu', 'extmenu', 'extwiecej', 'bmfolder', 'bmwiecej', 'bmbarmenu', 'bmmenu', 'shield', 'autoplay', 'bookmarks', 'downloads']);
 const NAZWY_PANELI = {
   menu: 'Menu', tabmenu: 'Menu karty', extmenu: 'Menu rozszerzenia', extwiecej: 'Pozostałe rozszerzenia',
   bmfolder: 'Folder zakładek', bmwiecej: 'Pozostałe zakładki', bmbarmenu: 'Menu paska zakładek', bmmenu: 'Menu zakładki',
-  context: 'Menu kontekstowe', shield: 'Bloker treści', bookmarks: 'Zakładki', downloads: 'Pobrane'
+  context: 'Menu kontekstowe', shield: 'Bloker treści', autoplay: 'Autoodtwarzanie', bookmarks: 'Zakładki', downloads: 'Pobrane'
 };
 
 function dodajRole(root) {
@@ -310,7 +311,7 @@ function forceClose() {
   api.send('ui.popover', { name: null });
 }
 
-for (const id of ['#menu', '#downloads', '#shield', '#bookmarksBtn']) $(id).classList.add('pop-trigger');
+for (const id of ['#menu', '#downloads', '#shield', '#autoplay', '#bookmarksBtn']) $(id).classList.add('pop-trigger');
 document.addEventListener('mousedown', (e) => {
   if (!el.layer.firstChild) return;
   if (popover && popover.name === 'omni') return;
@@ -884,6 +885,17 @@ function renderToolbar() {
   }
   prevBookmarked = !!state.bookmarked;
   prevBookmarkedTabId = state.activeTabId;
+
+  /* Autoodtwarzanie: przycisk jest tylko wtedy, gdy na tej stronie cos zostalo
+     zatrzymane albo strona ma wyjatek - tak jak ikona w pasku Firefoksa. */
+  const ap = state.autoplay;
+  const apWidac = !!ap && (ap.blok || ap.wyjatek);
+  el.autoplay.hidden = !apWidac;
+  if (apWidac) {
+    setIcon(el.autoplay, ap.wyjatek ? 'play' : 'autoplayOff');
+    el.autoplay.classList.toggle('active', !ap.wyjatek);
+    el.autoplay.title = ap.wyjatek ? 'Ta strona może sama włączać nagrania z dźwiękiem' : 'Zatrzymano nagranie z dźwiękiem, które chciało ruszyć samo';
+  } else if (popover && popover.name === 'autoplay') closePopover();
 
   const blocking = state.adblockEnabled && state.adblockSite;
   setIcon(el.shield, blocking ? 'shield' : 'shieldOff');
@@ -1908,6 +1920,34 @@ function shieldMenu() {
   });
 }
 
+function autoplayMenu() {
+  const ap = state.autoplay || {};
+  const gdzie = escapeHtml(state.host || 'tej stronie');
+  const node = panel(`
+    <div class="menu-title">Autoodtwarzanie</div>
+    <div class="menu-note">${ap.wyjatek
+      ? 'Ta strona może sama włączać nagrania z dźwiękiem.'
+      : 'Nagranie z dźwiękiem chciało ruszyć samo i zostało zatrzymane. Włączysz je zwykłym kliknięciem na stronie.'}</div>
+    <div class="menu-item" data-id="${ap.wyjatek ? 'blokuj' : 'pozwol'}">
+      ${iconSvg(ap.wyjatek ? 'autoplayOff' : 'play')}
+      <span>${ap.wyjatek ? 'Blokuj znowu na' : 'Zawsze pozwalaj na'} ${gdzie}</span>
+    </div>
+    <div class="menu-sep"></div>
+    <div class="menu-item" data-id="ustawienia">${iconSvg('settings')}<span>Ustawienia autoodtwarzania</span></div>
+  `);
+  node.style.minWidth = '290px';
+  node.style.maxWidth = '330px';
+  openPanel('autoplay', node, el.autoplay.getBoundingClientRect());
+  node.addEventListener('click', (e) => {
+    const item = e.target.closest('.menu-item');
+    if (!item) return;
+    if (item.dataset.id === 'pozwol') api.send('autoplay.wyjatek', { pozwol: true });
+    if (item.dataset.id === 'blokuj') api.send('autoplay.wyjatek', { pozwol: false });
+    if (item.dataset.id === 'ustawienia') api.send('tab.new', { url: 'nazuna://settings#prywatnosc' });
+    closePopover();
+  });
+}
+
 /* ------------------------------------------------------------- downloads */
 
 function bytes(n) {
@@ -2204,6 +2244,7 @@ $('#downloads').addEventListener('click', async () => {
 });
 el.star.addEventListener('click', () => api.send('bookmarks.toggle'));
 el.shield.addEventListener('click', () => (popover && popover.name === 'shield' ? closePopover() : shieldMenu()));
+el.autoplay.addEventListener('click', () => (popover && popover.name === 'autoplay' ? closePopover() : autoplayMenu()));
 
 async function installFromWebstorePage() {
   if (el.webstoreInstall.classList.contains('busy')) return;

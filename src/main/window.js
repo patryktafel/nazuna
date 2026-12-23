@@ -2,7 +2,7 @@
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const { app, BaseWindow, WebContentsView, BrowserWindow, shell, screen, clipboard, nativeImage, nativeTheme, net, dialog } = require('electron');
+const { app, BaseWindow, WebContentsView, BrowserWindow, shell, screen, clipboard, nativeImage, nativeTheme, net, dialog, webFrameMain } = require('electron');
 const { LAYOUT, PRELOAD_DIR, ASSETS_DIR, APP_NAME, rozstrzygnijMotyw, zrodloMotywuStron, TLA } = require('./constants');
 const data = require('./data');
 const urls = require('./urls');
@@ -53,7 +53,25 @@ function pageFlags(partition) {
   if (!data.settings.get('passkeys', false)) flags.push('--nazuna-bez-kluczy');
   if (data.settings.get('fingerprintProtection', true)) flags.push(`--nazuna-fp-seed=${ziarnoOdcisku(partition)}`);
   flags.push(...sessions.flagiObcychCiasteczek(partition));
+  if (blokadaAutoodtwarzania()) flags.push('--nazuna-autoplay-blok');
   return flags;
+}
+
+/* Blokada autoodtwarzania z dzwiekiem, jak "Blokuj dzwiek" w Firefoksie.
+   Blokuje sam silnik (autoplayPolicy karty): nagranie z dzwiekiem rusza dopiero,
+   gdy uzytkownik kliknal albo nacisnal klawisz na stronie; nagrania bez dzwieku
+   dzialaja jak dotad. Ustawienie czytane przy tworzeniu karty, wiec zmiana
+   dziala od nowej karty.
+   Wyjatek dla strony to zgoda 'autoplay' (sites.json, widoczna w Ustawieniach
+   w Zgodach stron); okno prywatne trzyma wyjatki tylko w pamieci okna. Silnik
+   nie ma wyjatkow dla stron, wiec stronie z wyjatkiem kazdy nowy dokument jest
+   oznaczany jako "uzytkownik juz tu dzialal" (executeJavaScript z userGesture). */
+function blokadaAutoodtwarzania() { return data.settings.get('blokadaAutoodtwarzania', true) !== false; }
+function politykaAutoodtwarzania() { return blokadaAutoodtwarzania() ? 'document-user-activation-required' : 'no-user-gesture-required'; }
+function autoplayWyjatek(win, host) {
+  if (!host || !win) return false;
+  if (win.isPrivate) return !!(win._autoplayWyjatki && win._autoplayWyjatki.has(host));
+  return data.permissionFor(host, 'autoplay') === 'allow';
 }
 
 /* Adresy zakladek z menu do gwiazdki w pasku. state() idzie przy kazdym
@@ -384,6 +402,8 @@ class Tab {
     // Pasek ladowania pod paskiem adresu: tylko przejscie glownej ramki na nowy
     // dokument, do chwili gdy ten dokument jest wczytany (patrz wire()).
     this.pasek = false;
+    // Strona probowala ruszyc z dzwiekiem i silnik odmowil (zgloszenie z preload/web.js).
+    this.autoplayBlok = false;
     this.audible = false;
     // Raz ustawione na true juz takie zostaje (patrz media-started-playing
     // nizej) - dzieki temu zapauzowany film nie wyglada dla usypianieCheck()
@@ -442,6 +462,7 @@ class Tab {
         // Flagi czytane przez preload z process.argv. Kosztuja zero: nie ma
         // tu zadnej komunikacji miedzy procesami przy wczytywaniu strony.
         additionalArguments: pageFlags(this.owner.partition),
+        autoplayPolicy: politykaAutoodtwarzania(),
         spellcheck: data.settings.get('spellcheckEnabled', false),
         partition: this.owner.partition,
         backgroundThrottling: true,
@@ -579,6 +600,21 @@ class Tab {
       if (!this.pasek) { this.pasek = true; sync(); }
     });
     wc.on('did-navigate', () => { this._pasekZatwierdzony = true; });
+    /* Blokada autoodtwarzania: nowy dokument glownej ramki zaczyna bez znacznika
+       "zablokowano". Strona z wyjatkiem dostaje aktywacje w kazdym nowym
+       dokumencie, takze w ramkach (odtwarzacze osadzone). */
+    wc.on('did-frame-navigate', (_e, url, _kod, _opis, glowna, pid, rid) => {
+      if (glowna && this.autoplayBlok) { this.autoplayBlok = false; sync(); }
+      if (!blokadaAutoodtwarzania()) return;
+      let szczyt = '';
+      try { szczyt = urls.hostOf(glowna ? url : wc.getURL()); } catch (_) {}
+      if (!autoplayWyjatek(this.owner, szczyt)) return;
+      try {
+        const ramka = webFrameMain.fromId(pid, rid);
+        // Zdarzenie budzi nagrania, ktore zdazyly dostac odmowe przed aktywacja (preload/web.js).
+        if (ramka) ramka.executeJavaScript("try { document.dispatchEvent(new CustomEvent('nazuna-autoplay-wolno')); } catch (_) {}", true).catch(() => {});
+      } catch (_) {}
+    });
     wc.on('dom-ready', () => {
       if (this.pasek && this._pasekZatwierdzony) { this.pasek = false; sync(); }
     });
@@ -765,6 +801,7 @@ class Tab {
               sandbox: true,
               nodeIntegrationInSubFrames: true,
               additionalArguments: pageFlags(this.owner.partition),
+              autoplayPolicy: politykaAutoodtwarzania(),
               partition: this.owner.partition
             }
           }
@@ -2155,6 +2192,22 @@ class AppWindow {
     broadcastAll('bookmarks:changed');
   }
 
+  /* Wyjatek od blokady autoodtwarzania dla strony z aktywnej karty. Po
+     przyznaniu karta wczytuje sie od nowa: zablokowane nagranie samo juz nie
+     ruszy, a nowy dokument dostaje aktywacje. */
+  ustawAutoplay(pozwol) {
+    const tab = this.activeTab();
+    const host = tab ? urls.hostOf(tab.url) : '';
+    if (!tab || !host || !/^https?:/i.test(tab.url)) return;
+    if (this.isPrivate) {
+      if (!this._autoplayWyjatki) this._autoplayWyjatki = new Set();
+      if (pozwol) this._autoplayWyjatki.add(host); else this._autoplayWyjatki.delete(host);
+    } else if (pozwol) data.setPermission(host, 'autoplay', 'allow');
+    else data.usunUprawnienie(host, 'autoplay');
+    if (pozwol && tab.wc && !tab.wc.isDestroyed()) { try { tab.wc.reload(); } catch (_) {} }
+    this.scheduleSync();
+  }
+
   toggleDownloadsPanel() {
     if (this.popover === 'downloads') this.closePopover();
     else this.openPopover('downloads', {});
@@ -2261,6 +2314,9 @@ class AppWindow {
       internal: active ? /^nazuna:/.test(active.displayUrl) : false,
       loading: active ? active.loading : false,
       pasek: active ? !!active.pasek : false,
+      // Przycisk autoodtwarzania w pasku adresu: widoczny, gdy cos zablokowano
+      // albo strona ma wyjatek (patrz renderToolbar w shell.js).
+      autoplay: active && blokadaAutoodtwarzania() ? { blok: !!active.autoplayBlok, wyjatek: autoplayWyjatek(this, host) } : null,
       canGoBack: active && !active.wc.isDestroyed() ? moznaWstecz(active.wc) : false,
       canGoForward: active && !active.wc.isDestroyed() ? moznaDalej(active.wc) : false,
       bookmarked: active ? wMenuZakladek(active.displayUrl) : false,
