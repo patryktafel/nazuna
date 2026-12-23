@@ -1,6 +1,35 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.134 - 23 grudnia 2026
+-------------------------
+
+Tryb czytania, obraz w obrazie, przypinanie kart i blokada autoodtwarzania
+
+- Blokada autoodtwarzania: nagrania z dzwiekiem nie ruszaja same, dopoki
+  uzytkownik nie kliknie albo nie nacisnie klawisza na stronie. Wyciszone
+  filmy dzialaja jak dotad. Gdy cos zostalo zatrzymane, w pasku adresu
+  pojawia sie przycisk, ktorym mozna dac wyjatek tej jednej stronie albo go
+  cofnac. Wyjatki sa w Ustawieniach, w dziale Zgody stron. Wylacznik:
+  Ustawienia, Prywatnosc, Autoodtwarzanie (domyslnie wlaczone, zmiana dziala
+  od nowej karty).
+- Obraz w obrazie: przy filmie w pasku adresu pojawia sie przycisk, ktory
+  wyjmuje film do osobnego okienka nad innymi oknami. To samo robi pozycja
+  w menu pod prawym przyciskiem na filmie i skrot Ctrl+Shift+].
+- Przypinanie kart: Przypnij karte w menu pod prawym przyciskiem na karcie.
+  Przypieta karta jest waska, z sama ikona, stoi na poczatku paska i wraca
+  przy kazdym uruchomieniu. Zamknij pozostale i Zamknij karty po prawej jej
+  nie zamykaja.
+- Zrzut calej strony: zapisuje obraz PNG calej strony, takze czesci ponizej
+  ekranu (menu, prawy przycisk na stronie, Ctrl+Shift+S). Plik trafia do
+  folderu pobierania i na liste pobranych.
+- Tryb czytania: na stronie z artykulem przycisk w pasku adresu (takze F9)
+  pokazuje sam tekst, bez menu i reklam, z wyborem rozmiaru i kroju pisma.
+  Korzysta z biblioteki Readability (Mozilla, licencja Apache 2.0).
+- Ustawienia: pole wyszukiwania nad lista dzialow i nowy dzial Skroty
+  klawiszowe z pelna lista skrotow.
+- Ctrl+przecinek otwiera Ustawienia.
+
 0.1.133 - 23 grudnia 2026
 -------------------------
 
