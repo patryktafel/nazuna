@@ -1,6 +1,18 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.133 - 23 grudnia 2026
+-------------------------
+
+Nowszy silnik
+
+- Silnik przegladarki: castLabs Electron 44.11.6 (Chromium 152.0.7977.169)
+  zamiast 44.10.1. To nowsze wydanie tej samej linii, z kolejnymi poprawkami
+  bezpieczenstwa Chromium.
+- Wydanie zawiera poprawke bledu CVE-2026-125350 w obsludze XSLT, ktory
+  dotad byl omijany przez wylaczenie XSLT. XSLT pozostaje wylaczone.
+- Dotyczy Windows i Linux (paczki .deb i dla Archa).
+
 0.1.132 - 21 grudnia 2026
 -------------------------
 
