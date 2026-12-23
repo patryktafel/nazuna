@@ -15,6 +15,7 @@ const starttrace = require('./starttrace');
 const diagnostics = require('./diagnostics');
 const monitory = require('./monitory');
 const downloads = require('./downloads');
+const czytnik = require('./czytnik');
 
 const windows = new Set();
 let nextWindowId = 1;
@@ -427,6 +428,11 @@ class Tab {
     this.autoplayBlok = false;
     // Ramki strony, ktore zglosily film nadajacy sie do "obrazu w obrazie".
     this.ramkiZWideo = new Set();
+    /* Tryb czytania (czytnik.js). czytelna: strona wyglada na artykul, wiec
+       pasek pokazuje przycisk. czytnik: artykul wyluskany z tej karty; gdy
+       karta pokazuje nazuna://reader, pasek adresu dalej ma adres artykulu. */
+    this.czytelna = false;
+    this.czytnik = null;
     /* Karta przypieta: waska, z sama ikona, zawsze na poczatku paska (przed
        zwyklymi), wraca przy kazdym uruchomieniu programu. Kolejnosc pilnuje
        AppWindow (ustawPrzypiecie, moveTab, newTab, przyjmijKarte). */
@@ -538,7 +544,20 @@ class Tab {
     this.otworz(this.url);
   }
 
-  get displayUrl() { return this.errorUrl || this.warnUrl || this.url; }
+  get wCzytniku() { return !!this.czytnik && czytnik.toCzytnik(this.url); }
+  get displayUrl() { return this.errorUrl || this.warnUrl || (this.wCzytniku ? this.czytnik.url : this.url); }
+
+  /* Czy biezaca strona nadaje sie do trybu czytania - pytanie do strony po jej
+     wczytaniu. Odpowiedz moze przyjsc, gdy karta jest juz gdzie indziej. */
+  sprawdzCzytelnosc() {
+    const wc = this.wc;
+    if (!wc || wc.isDestroyed()) return;
+    const adres = wc.getURL();
+    czytnik.czyCzytelna(wc).then((tak) => {
+      if (this.wc !== wc || wc.isDestroyed() || wc.getURL() !== adres) return;
+      if (this.czytelna !== tak) { this.czytelna = tak; this.owner.scheduleSync(); }
+    }).catch(() => {});
+  }
 
   /* Jedyne miejsce, ktore faktycznie odpala loadURL na docelowy adres.
      Nowa karta, pasek adresu, klikniecie linku i przekierowanie - wszystkie
@@ -639,6 +658,19 @@ class Tab {
       if (!this.pasek) { this.pasek = true; sync(); }
     });
     wc.on('did-navigate', () => { this._pasekZatwierdzony = true; });
+    /* Tryb czytania: ocena strony po wczytaniu (i chwile po zmianie adresu bez
+       przeladowania, bo wtedy tresc dopiero sie podmienia). Artykul w pamieci
+       karty zyje, dopoki karta pokazuje nazuna://reader. */
+    wc.on('did-navigate', (_e, url) => {
+      if (this.czytelna) { this.czytelna = false; sync(); }
+      if (this.czytnik && !czytnik.toCzytnik(url)) this.czytnik = null;
+    });
+    wc.on('did-finish-load', () => this.sprawdzCzytelnosc());
+    wc.on('did-navigate-in-page', (_e, _url, glowna) => {
+      if (!glowna) return;
+      clearTimeout(this._czytelnoscZegar);
+      this._czytelnoscZegar = setTimeout(() => this.sprawdzCzytelnosc(), 1500);
+    });
     /* Blokada autoodtwarzania: nowy dokument glownej ramki zaczyna bez znacznika
        "zablokowano". Strona z wyjatkiem dostaje aktywacje w kazdym nowym
        dokumencie, takze w ramkach (odtwarzacze osadzone). */
@@ -2257,6 +2289,7 @@ class AppWindow {
     if (key === 'f11') { this.toggleFullScreen(); return stop(); }
     if (key === 'f12') { const t = this.activeTab(); if (t) t.wc.toggleDevTools(); return stop(); }
     if (key === 'f3') { this.openFind(); return stop(); }
+    if (key === 'f9' && !ctrl && !alt) { this.przelaczCzytnik(); return stop(); }
     if (key === 'browserback') { this.goBack(); return stop(); }
     if (key === 'browserforward') { this.goForward(); return stop(); }
   }
@@ -2272,6 +2305,30 @@ class AppWindow {
     else data.addBookmark({ title: t.title, url: t.url, parent: 'menu' });
     this.scheduleSync();
     broadcastAll('bookmarks:changed');
+  }
+
+  /* Tryb czytania dla aktywnej karty: wlacza (artykul z biezacej strony) albo
+     wraca do zwyklej strony. */
+  async przelaczCzytnik() {
+    const tab = this.activeTab();
+    if (!tab || !tab.wc || tab.wc.isDestroyed()) return;
+    const wc = tab.wc;
+    if (tab.wCzytniku) {
+      const adres = tab.czytnik.url;
+      // Zwykla strona jest zwykle o krok wstecz w historii karty.
+      if (moznaWstecz(wc)) this.goBack(); else tab.otworz(adres);
+      return;
+    }
+    if (!/^https?:/i.test(tab.url)) return;
+    const adres = wc.getURL();
+    const artykul = await czytnik.artykul(wc);
+    if (tab.wc !== wc || wc.isDestroyed() || wc.getURL() !== adres) return;   // karta poszla dalej w trakcie
+    if (!artykul) {
+      this.pokazToast('toast:info', { tytul: 'Tej strony nie da się pokazać w trybie czytania', opis: 'Nazuna nie znalazła na niej artykułu z dłuższym tekstem.' });
+      return;
+    }
+    tab.czytnik = artykul;
+    wc.loadURL(`nazuna://reader/?url=${encodeURIComponent(artykul.url)}`).catch(() => {});
   }
 
   /* Zrzut calej strony z aktywnej karty do pliku (zrzutStrony.js). Wynik
@@ -2416,7 +2473,7 @@ class AppWindow {
       // skutku (dotyczy tez bledow certyfikatu, ktore i tak zaczynaja sie od
       // https:).
       // Strona otwarta mimo bledu certyfikatu tez nie dostaje zamknietej klodki.
-      secure: active ? (!active.errorUrl && /^https:/.test(active.displayUrl) && !certyfikaty.wyjatek(active.displayUrl)) : false,
+      secure: active ? (!active.errorUrl && !active.wCzytniku && /^https:/.test(active.displayUrl) && !certyfikaty.wyjatek(active.displayUrl)) : false,
       // Etykieta "Niezabezpieczona" idzie razem z przelacznikiem ostrzezen w
       // Ustawieniach - wylaczona ochrona, wylaczona i etykieta, zeby jedno
       // nie przeczylo drugiemu.
@@ -2427,6 +2484,8 @@ class AppWindow {
       // Przycisk autoodtwarzania w pasku adresu: widoczny, gdy cos zablokowano
       // albo strona ma wyjatek (patrz renderToolbar w shell.js).
       autoplay: active && blokadaAutoodtwarzania() ? { blok: !!active.autoplayBlok, wyjatek: autoplayWyjatek(this, host) } : null,
+      // Przycisk trybu czytania: strona wyglada na artykul albo tryb jest wlaczony.
+      czytnik: active ? { dostepny: !!active.czytelna, aktywny: active.wCzytniku } : null,
       // Przycisk "Obraz w obrazie": na stronie jest film do wyjecia.
       pip: active ? active.ramkiZWideo.size > 0 : false,
       canGoBack: active && !active.wc.isDestroyed() ? moznaWstecz(active.wc) : false,
@@ -3135,7 +3194,7 @@ try {
    razu we wszystkich otwartych kartach, tak samo zmiana kafelkow nowej karty,
    gdy kilka okien ma otwarte "Nowa karta" naraz. */
 /* Kanaly, ktore pokazuja powiadomienie w rogu okna (patrz pokazToast). */
-const KANALY_POWIADOMIEN = new Set(['update:status', 'download-blocked', 'popup-blocked', 'toast:rozszerzenie', 'zrzut:wynik']);
+const KANALY_POWIADOMIEN = new Set(['update:status', 'download-blocked', 'popup-blocked', 'toast:rozszerzenie', 'zrzut:wynik', 'toast:info']);
 // 'haslo:pytanie' (propozycja zapisania hasla) trafia tylko do warstwy powiadomien,
 // bezposrednio przez pokazToast - pasek nie dostaje loginu.
 

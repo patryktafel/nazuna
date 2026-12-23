@@ -506,7 +506,7 @@ const handlers = {
     // Licznik z ostatniej minuty jest jeszcze tylko w pamieci - najpierw do ustawien.
     try { data.zapiszLicznikBlokad(); } catch (_) {}
     const zostaw = {};
-    for (const klucz of ['windowBounds', 'windowMaximized', 'oknaWgEkranow', 'restoreSession', 'restoreSessionOkna', 'restoreSessionAktywne',
+    for (const klucz of ['windowBounds', 'windowMaximized', 'oknaWgEkranow', 'restoreSession', 'restoreSessionOkna', 'restoreSessionAktywne', 'restoreSessionPrzypiete',
       'kreatorWersja', 'licznikBlokad', 'migracjaPasskeys']) {
       if (data.settings.data[klucz] !== undefined) zostaw[klucz] = data.settings.data[klucz];
     }
@@ -637,6 +637,17 @@ const handlers = {
   'app.securityUpdate': async () => {
     const result = await security.refresh(true);
     return { ...result, status: security.status() };
+  },
+  /* Tryb czytania. Przelacza tylko pasek i sama strona trybu czytania (przycisk
+     "Zwykla strona"); artykul dostaje wylacznie glowna ramka nazuna://reader
+     tej karty, z ktorej zostal wyluskany. */
+  'czytnik.przelacz': (win, _p, sender) => {
+    if (sender === win.shell || (win.activeTab() && win.activeTab().wc === sender)) win.przelaczCzytnik();
+  },
+  'czytnik.artykul': (win, _p, sender, ramka) => {
+    const tab = sender && win.tabs.find((t) => t.wc === sender);
+    if (!tab || !tab.czytnik || !ramka || ramka.parent) return null;
+    return /^nazuna:\/\/reader(\/|\?|#|$)/i.test(String(ramka.url || '')) ? tab.czytnik : null;
   },
   /* Obraz w obrazie. 'pip.wideo' przychodzi z dowolnej strony i ramki
      (preload/web.js): jest na niej film do wyjecia albo juz go nie ma. Zapala
@@ -795,6 +806,7 @@ function menuAction(win, id, value) {
     case 'find': win.openFind(); break;
     case 'print': { const t = win.activeTab(); if (t) t.wc.print({}, () => {}); break; }
     case 'zrzut-strony': win.zrzutStrony(); break;
+    case 'czytnik': win.przelaczCzytnik(); break;
     case 'devtools': { const t = win.activeTab(); if (t) t.wc.toggleDevTools(); break; }
     case 'fullscreen': win.toggleFullScreen(); break;
     case 'zoom-in': win.stepZoom(1); break;

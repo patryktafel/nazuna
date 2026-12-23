@@ -80,6 +80,7 @@ const el = {
   shield: $('#shield'),
   autoplay: $('#autoplay'),
   pip: $('#pip'),
+  czytnik: $('#czytnik'),
   webstoreInstall: $('#webstoreInstall'),
   zoomChip: $('#zoomChip'),
   extSlot: $('#extSlot'),
@@ -127,6 +128,7 @@ setIcon($('#close'), 'close');
 setIcon(el.star, 'star');
 setIcon(el.shield, 'shield');
 setIcon(el.pip, 'pip');
+setIcon(el.czytnik, 'book');
 setIcon(el.webstoreInstall, 'puzzle');
 setIcon(el.lock, 'globe');
 setIcon($('#findPrev'), 'chevronUp');
@@ -901,6 +903,11 @@ function renderToolbar() {
 
   // Obraz w obrazie: przycisk tylko na stronie z filmem.
   el.pip.hidden = !state.pip;
+  // Tryb czytania: przycisk na stronie z artykulem; podswietlony, gdy tryb jest wlaczony.
+  const cz = state.czytnik;
+  el.czytnik.hidden = !(cz && (cz.dostepny || cz.aktywny));
+  el.czytnik.classList.toggle('active', !!(cz && cz.aktywny));
+  el.czytnik.title = cz && cz.aktywny ? 'Wróć do zwykłej strony (F9)' : 'Tryb czytania (F9)';
 
   /* Autoodtwarzanie: przycisk jest tylko wtedy, gdy na tej stronie cos zostalo
      zatrzymane albo strona ma wyjatek - tak jak ikona w pasku Firefoksa. */
@@ -1882,6 +1889,7 @@ function mainMenu() {
     { id: 'find', label: 'Znajdź na stronie', icon: 'search', accel: 'Ctrl+F' },
     { id: 'print', label: 'Drukuj', icon: 'print', accel: 'Ctrl+P' },
     { id: 'zrzut-strony', label: 'Zrzut całej strony', icon: 'camera', accel: 'Ctrl+Shift+S' },
+    { id: 'czytnik', label: state.czytnik && state.czytnik.aktywny ? 'Wróć do zwykłej strony' : 'Tryb czytania', icon: 'book', accel: 'F9', enabled: !!(state.czytnik && (state.czytnik.dostepny || state.czytnik.aktywny)) },
     { id: 'toggle-bookmarks-bar', label: state.showBookmarksBar ? 'Ukryj pasek zakładek' : 'Pokaż pasek zakładek', icon: 'bookmark' },
     { id: 'fullscreen', label: 'Pełny ekran', icon: 'fullscreen', accel: 'F11' },
     { id: 'devtools', label: 'Narzędzia dewelopera', icon: 'code', accel: 'F12' },
@@ -2263,6 +2271,7 @@ el.star.addEventListener('click', () => api.send('bookmarks.toggle'));
 el.shield.addEventListener('click', () => (popover && popover.name === 'shield' ? closePopover() : shieldMenu()));
 el.autoplay.addEventListener('click', () => (popover && popover.name === 'autoplay' ? closePopover() : autoplayMenu()));
 el.pip.addEventListener('click', () => api.send('pip.przelacz'));
+el.czytnik.addEventListener('click', () => api.send('czytnik.przelacz'));
 
 async function installFromWebstorePage() {
   if (el.webstoreInstall.classList.contains('busy')) return;

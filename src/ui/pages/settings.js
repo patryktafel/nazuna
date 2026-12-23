@@ -57,6 +57,7 @@ const SKROTY = [
     ['Drukuj', 'Ctrl+P'],
     ['Zrzut całej strony do pliku', 'Ctrl+Shift+S'],
     ['Obraz w obrazie (film w osobnym okienku)', 'Ctrl+Shift+]'],
+    ['Tryb czytania', 'F9'],
     ['Narzędzia dewelopera', 'F12 | Ctrl+Shift+I']
   ]],
   ['Zakładki, historia i ustawienia', 'bookmark', [

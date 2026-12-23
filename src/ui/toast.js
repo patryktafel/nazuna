@@ -182,6 +182,23 @@ api.on('zrzut:wynik', (r) => {
   zrzutZniknie = setTimeout(zniknij, 9000);
 });
 
+/* Krotka informacja bez przyciskow (np. strona nie nadaje sie do trybu czytania).
+   Znika sama po chwili. */
+let infoZniknie = null;
+api.on('toast:info', (d) => {
+  if (!d || !d.tytul) return;
+  const node = pokaz(`
+    <div class="row">${iconSvg('info')}<div class="title">${escapeHtml(d.tytul)}</div>${zamknij}</div>
+    ${d.opis ? `<div class="sub">${escapeHtml(d.opis)}</div>` : ''}`);
+  clearTimeout(infoZniknie);
+  const zniknij = () => {
+    if (slot.firstElementChild !== node) return;
+    if (node.matches(':hover')) { infoZniknie = setTimeout(zniknij, 3000); return; }
+    ukryj();
+  };
+  infoZniknie = setTimeout(zniknij, 7000);
+});
+
 /* Instalacja rozszerzenia przyciskiem na stronie sklepu Chrome (shell.js). */
 api.on('toast:rozszerzenie', (r) => {
   if (!r) return;
