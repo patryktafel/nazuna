@@ -1,6 +1,19 @@
 Nazuna - dziennik zmian
 =======================
 
+0.1.135 - 23 grudnia 2026
+-------------------------
+
+Zimowy wyglad Ginsekai
+
+- Nowy, szosty wyglad: Ginsekai. Mala zimowa stacja z tablica "Nazuna", lokalny
+  pociag na kamiennym moscie i osniezone gory. Ma dwie pory, dzien i noc, oraz
+  tryb Automatycznie (razem z przyciskiem slonca i ksiezyca), tak jak Washi,
+  Engawa i Satoyama. Wybor: Ustawienia, Wyglad, albo ekran powitalny.
+- Okno prywatne wyglada teraz tak samo przy kazdym wygladzie. W wygladzie
+  Klasyczny bralo dotad klasyczne kolory (w jasnym bylo jasne); teraz ma ten
+  sam nocny wyglad z turkusem co w pozostalych.
+
 0.1.134 - 23 grudnia 2026
 -------------------------
 
