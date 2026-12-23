@@ -610,6 +610,19 @@ class Tab {
     okno.scheduleSync();
   }
 
+  /* Czy na stronie jest film do "obrazu w obrazie". Ramka usunieta ze strony
+     albo przeniesiona do innego procesu nie zglasza, ze filmu juz nie ma,
+     wiec wpisy po nieistniejacych ramkach sa tu wyrzucane. */
+  maWideo() {
+    for (const klucz of this.ramkiZWideo) {
+      const [pid, rid] = klucz.split(':').map(Number);
+      let zyje = false;
+      try { zyje = !!webFrameMain.fromId(pid, rid); } catch (_) {}
+      if (!zyje) this.ramkiZWideo.delete(klucz);
+    }
+    return this.ramkiZWideo.size > 0;
+  }
+
   /* Obraz w obrazie: ramka strony zglasza, ze ma film (albo ze juz go nie ma). */
   zglosWideo(jest, ramka) {
     let klucz = null;
@@ -618,6 +631,20 @@ class Tab {
     const mialo = this.ramkiZWideo.size > 0;
     if (jest) this.ramkiZWideo.add(klucz); else this.ramkiZWideo.delete(klucz);
     if (mialo !== this.ramkiZWideo.size > 0) this.owner.scheduleSync();
+    /* Ramka z filmem usunieta ze strony nie daje zadnego zdarzenia. Dopoki
+       jakas jest zgloszona, co kilka sekund sprawdzamy, czy nadal istnieje,
+       zeby przycisk w pasku nie zostal po filmie, ktorego juz nie ma. */
+    if (this.ramkiZWideo.size && !this._wideoZegar) {
+      this._wideoZegar = setInterval(() => {
+        const koniec = !this.wc || this.wc.isDestroyed() || !this.ramkiZWideo.size;
+        if (koniec || !this.maWideo()) {
+          clearInterval(this._wideoZegar);
+          this._wideoZegar = null;
+          if (!koniec) this.owner.scheduleSync();
+        }
+      }, 5000);
+      if (this._wideoZegar.unref) this._wideoZegar.unref();
+    }
   }
 
   wire() {
@@ -812,6 +839,8 @@ class Tab {
       if (gra === this.audible) return;
       this.audible = gra;
       if (gra) this.hadAudio = true;
+      // Skoro karta gra, uzytkownik wlaczyl nagranie: przycisk "zatrzymano" nie ma juz racji bytu.
+      if (gra) this.autoplayBlok = false;
       try { this.owner.layout(); } catch (_) {}
       sync();
     });
@@ -1262,7 +1291,9 @@ class AppWindow {
       // a ikone zna dopiero wczytana strona. Tak samo robi Firefox.
       list.forEach((url, i) => {
         const przypieta = !this.isPrivate && i < przypiete;
-        const karta = this.newTab({ url, background: true, lazy: !przypieta, bezWyboru: aktywna > 0 || przypieta });
+        // Z kartami przypietymi zadna nie wybiera sie sama po drodze (budzilaby
+        // sie bez potrzeby): aktywna wybiera linijka pod petla.
+        const karta = this.newTab({ url, background: true, lazy: !przypieta, bezWyboru: aktywna > 0 || przypiete > 0 });
         if (karta && przypieta) karta.pinned = true;
       });
       // Od teraz karty tego okna ida do zapisu sesji. Wczesniej okno ma zero
@@ -2298,11 +2329,13 @@ class AppWindow {
 
   toggleBookmark() {
     const t = this.activeTab();
-    if (!t || /^nazuna:/.test(t.url)) return;
+    // W trybie czytania zakladka dotyczy artykulu, nie strony nazuna://reader.
+    const adres = t && (t.wCzytniku ? t.czytnik.url : t.url);
+    if (!t || /^nazuna:/.test(adres)) return;
     // Gwiazdka i Ctrl+D dzialaja tylko na menu zakladek - pasek ma swoje
     // wlasne zakladki (przeciagniecie karty albo prawy przycisk na pasku).
-    if (data.isBookmarked(t.url, 'menu')) data.removeBookmarkByUrl(t.url, 'menu');
-    else data.addBookmark({ title: t.title, url: t.url, parent: 'menu' });
+    if (data.isBookmarked(adres, 'menu')) data.removeBookmarkByUrl(adres, 'menu');
+    else data.addBookmark({ title: t.title, url: adres, parent: 'menu' });
     this.scheduleSync();
     broadcastAll('bookmarks:changed');
   }
@@ -2487,7 +2520,7 @@ class AppWindow {
       // Przycisk trybu czytania: strona wyglada na artykul albo tryb jest wlaczony.
       czytnik: active ? { dostepny: !!active.czytelna, aktywny: active.wCzytniku } : null,
       // Przycisk "Obraz w obrazie": na stronie jest film do wyjecia.
-      pip: active ? active.ramkiZWideo.size > 0 : false,
+      pip: active ? active.maWideo() : false,
       canGoBack: active && !active.wc.isDestroyed() ? moznaWstecz(active.wc) : false,
       canGoForward: active && !active.wc.isDestroyed() ? moznaDalej(active.wc) : false,
       bookmarked: active ? wMenuZakladek(active.displayUrl) : false,
@@ -2934,6 +2967,19 @@ function zapiszUstawieniaOdRazu() {
   } catch (_) {}
 }
 
+/* Karty trzymane "na zapas" powstaly z ustawieniami sprzed zmiany (flagi dla
+   stron, blokada autoodtwarzania, sprawdzanie pisowni). Po zmianie takiego
+   ustawienia sa budowane od nowa, zeby "zmiana dziala od nowej karty" bylo
+   prawda takze dla pierwszej nowej karty. */
+function odnowZapasoweKarty() {
+  for (const w of windows) {
+    try {
+      if (w._spareTab) { w._spareTab.destroy(); w._spareTab = null; }
+      w._prepareSpare();
+    } catch (_) {}
+  }
+}
+
 function createWindow(opts = {}) {
   const w = new AppWindow(opts);
   return w;
@@ -3221,4 +3267,4 @@ function broadcastAll(channel, payload, filtr = null) {
   }
 }
 
-module.exports = { AppWindow, createWindow, punktWOknie, kursor, zapamietajSesje, wyrwijKarte, przeniesKarte, oknoPodPunktem, wPasku, startMs, ZETON, zacznijPrzeciaganie, odbierzPrzeciaganie, allWindows, focusedWindow, windows, runContextAction, broadcastAll, repaintTheme, ustawMotywStron, przeladujPoZmianieMotywuStron, NEW_TAB, closedTabs, startTabSleep, tabSleepStatus, startDiagnostics, startMonitory, washiNoc, engawaNoc, satoyamaNoc };
+module.exports = { odnowZapasoweKarty, AppWindow, createWindow, punktWOknie, kursor, zapamietajSesje, wyrwijKarte, przeniesKarte, oknoPodPunktem, wPasku, startMs, ZETON, zacznijPrzeciaganie, odbierzPrzeciaganie, allWindows, focusedWindow, windows, runContextAction, broadcastAll, repaintTheme, ustawMotywStron, przeladujPoZmianieMotywuStron, NEW_TAB, closedTabs, startTabSleep, tabSleepStatus, startDiagnostics, startMonitory, washiNoc, engawaNoc, satoyamaNoc };

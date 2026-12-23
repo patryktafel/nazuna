@@ -695,6 +695,7 @@ try {
   if (/^https?:$/i.test(String(location.protocol))) {
     let zgloszone = null;
     let zegar = null;
+    let pilnuje = null;
     const nadajeSie = (v) => v.videoWidth >= 160 && v.videoHeight >= 120 && v.readyState >= 2 && !v.ended
       && (v.duration === Infinity || v.duration >= 30);
     const sprawdz = () => {
@@ -704,6 +705,10 @@ try {
         if (document.pictureInPictureElement) jest = true;
         else for (const v of document.querySelectorAll('video')) { if (nadajeSie(v)) { jest = true; break; } }
       } catch (_) {}
+      // Film wyjety ze strony nie daje zadnego zdarzenia, wiec dopoki jakis
+      // jest zgloszony, co kilka sekund sprawdzamy, czy nadal istnieje.
+      if (jest && !pilnuje) pilnuje = setInterval(sprawdz, 4000);
+      if (!jest && pilnuje) { clearInterval(pilnuje); pilnuje = null; }
       if (jest === zgloszone) return;
       zgloszone = jest;
       try { ipcRenderer.send('nazuna:send', 'pip.wideo', { jest }); } catch (_) {}

@@ -786,6 +786,8 @@ function zastosujZmianyUstawien(klucze) {
   if (zmienione.has('doNotTrack') || zmienione.has('slojkiCiasteczek') || zmienione.has('webrtcLeakProtection')) sessions.refreshFlags();
   if (zmienione.has('webrtcLeakProtection')) sessions.applyWebRtcToAll();
   if (zmienione.has('secureDns')) privacy.applySecureDns();
+  // Ustawienia czytane przy tworzeniu karty: karta "na zapas" musi powstac od nowa.
+  if (['blokadaAutoodtwarzania', 'fingerprintProtection', 'passkeys', 'slojkiCiasteczek', 'spellcheckEnabled'].some((k) => zmienione.has(k))) W.odnowZapasoweKarty();
   for (const w of W.windows) { w.layout(); w.scheduleSync(); }
   W.broadcastAll('settings:changed');
 }

@@ -13,6 +13,8 @@ Przeglądarka internetowa dla Windows i Linux (Ubuntu, Debian, Arch i pochodne),
 - **Okno prywatne,** które niczego nie zapisuje na dysku.
 - **Serwisy z DRM:** Netflix, HBO Max, Prime Video (Widevine).
 - **Rozszerzenia ze sklepu Chrome,** klucze dostępu (passkeys), podgląd PDF i JSON, przenoszenie zakładek z Chrome, Edge, Brave, Vivaldi, Opery i Firefoksa.
+- **Wygodne czytanie i oglądanie:** tryb czytania (sam tekst artykułu), obraz w obrazie (film w osobnym okienku), blokada autoodtwarzania z dźwiękiem z wyjątkami dla wybranych stron, zrzut całej strony do pliku.
+- **Karty i ustawienia:** przypinanie kart, menedżer haseł, Ustawienia podzielone na działy z wyszukiwaniem i listą skrótów klawiszowych.
 - **Automatyczne aktualizacje** podpisanym instalatorem (Windows). W wersji dla Linux nowe wersje przychodzą z aktualizacją systemu, z repozytorium paczek Nazuny.
 
 ## Instalacja w systemie Linux

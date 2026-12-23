@@ -36,7 +36,8 @@ async function calaStrona(wc) {
     const uklad = await zLimitem(dbg.sendCommand('Page.getLayoutMetrics'), 5000);
     const rozmiar = uklad.cssContentSize || uklad.contentSize || {};
     const skala = await zLimitem(dbg.sendCommand('Runtime.evaluate', { expression: 'window.devicePixelRatio', returnByValue: true }), 5000);
-    const dpr = Number(skala && skala.result && skala.result.value) || 1;
+    // Wartosc pochodzi ze strony, wiec tylko z rozsadnego zakresu.
+    const dpr = Math.min(5, Math.max(0.25, Number(skala && skala.result && skala.result.value) || 1));
     const maks = Math.max(200, Math.floor(MAKS_BOK / dpr));
     const szer = Math.max(1, Math.ceil(rozmiar.width || 0));
     const wys = Math.max(1, Math.ceil(rozmiar.height || 0));
