@@ -90,6 +90,28 @@ function uniquePath(dir, filename) {
   return candidate;
 }
 
+/* Plik, ktory program zapisal sam (zrzut strony): trafia na liste pobranych jako
+   gotowy, zeby dalo sie go otworzyc i znalezc tak samo jak pobrany. */
+function dodajGotowy({ filename, savePath, url, mime, total, prywatne: prywatna }) {
+  const teraz = Date.now();
+  const record = {
+    id: `d${teraz.toString(36)}${nextId++}`,
+    filename, url: url || '', mime: mime || '', savePath,
+    state: 'completed', received: total || 0, total: total || 0, speed: 0, paused: false,
+    startedAt: teraz, finishedAt: teraz, risky: false, prywatne: !!prywatna
+  };
+  if (prywatna) {
+    prywatne.unshift(record);
+    if (prywatne.length > 200) prywatne.length = 200;
+  } else {
+    data.downloadsStore.data.items.unshift(record);
+    if (data.downloadsStore.data.items.length > 500) data.downloadsStore.data.items.length = 500;
+    data.downloadsStore.save();
+  }
+  broadcast('download-done', serialise(null, record));
+  return record;
+}
+
 function serialise(item, record) {
   return {
     id: record.id,
@@ -408,4 +430,4 @@ async function chooseDir(parentWindow) {
   return res.filePaths[0];
 }
 
-module.exports = { ustawOknoDla, ustawZamykaniePustejKarty, attach, list, control, clearFinished, setBroadcaster, defaultDir, chooseDir, ileAktywnych, oznaczGest, zapiszJako };
+module.exports = { ustawOknoDla, ustawZamykaniePustejKarty, attach, list, control, clearFinished, setBroadcaster, defaultDir, chooseDir, ileAktywnych, oznaczGest, zapiszJako, dodajGotowy };

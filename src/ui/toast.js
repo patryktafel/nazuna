@@ -154,6 +154,34 @@ api.on('haslo:pytanie', (d) => {
   hasloZniknie = setTimeout(sprawdz, 30000);
 });
 
+/* Zrzut calej strony zapisany do pliku (zrzutStrony.js). Plik jest tez na
+   liscie pobranych; przyciski otwieraja go ta sama droga co tam. */
+let zrzutZniknie = null;
+api.on('zrzut:wynik', (r) => {
+  if (!r) return;
+  if (!r.ok) {
+    pokaz(`
+      <div class="row">${iconSvg('alert')}<div class="title">Zrzut strony się nie udał</div>${zamknij}</div>
+      <div class="sub">${escapeHtml(r.powod || '')}</div>`, 'error');
+    return;
+  }
+  const uwaga = !r.calosc ? ' Zapisana jest tylko widoczna część strony.'
+    : (r.przyciety ? ' Strona była bardzo długa, więc zrzut obejmuje jej górną część.' : '');
+  const node = pokaz(`
+    <div class="row">${iconSvg('camera')}<div class="title">Zrzut strony zapisany</div>${zamknij}</div>
+    <div class="sub">${escapeHtml(r.plik || '')}.${uwaga}</div>
+    <div class="actions"><button class="go" data-act="otworz">Otwórz</button><button class="later" data-act="folder">Pokaż w folderze</button></div>`);
+  node.querySelector('[data-act="otworz"]').addEventListener('click', () => { api.invoke('downloads.control', { id: r.id, action: 'open' }); ukryj(); });
+  node.querySelector('[data-act="folder"]').addEventListener('click', () => { api.invoke('downloads.control', { id: r.id, action: 'folder' }); ukryj(); });
+  clearTimeout(zrzutZniknie);
+  const zniknij = () => {
+    if (slot.firstElementChild !== node) return;
+    if (node.matches(':hover')) { zrzutZniknie = setTimeout(zniknij, 3000); return; }
+    ukryj();
+  };
+  zrzutZniknie = setTimeout(zniknij, 9000);
+});
+
 /* Instalacja rozszerzenia przyciskiem na stronie sklepu Chrome (shell.js). */
 api.on('toast:rozszerzenie', (r) => {
   if (!r) return;

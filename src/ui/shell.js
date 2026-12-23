@@ -1881,6 +1881,7 @@ function mainMenu() {
     { type: 'separator' },
     { id: 'find', label: 'Znajdź na stronie', icon: 'search', accel: 'Ctrl+F' },
     { id: 'print', label: 'Drukuj', icon: 'print', accel: 'Ctrl+P' },
+    { id: 'zrzut-strony', label: 'Zrzut całej strony', icon: 'camera', accel: 'Ctrl+Shift+S' },
     { id: 'toggle-bookmarks-bar', label: state.showBookmarksBar ? 'Ukryj pasek zakładek' : 'Pokaż pasek zakładek', icon: 'bookmark' },
     { id: 'fullscreen', label: 'Pełny ekran', icon: 'fullscreen', accel: 'F11' },
     { id: 'devtools', label: 'Narzędzia dewelopera', icon: 'code', accel: 'F12' },
@@ -2088,7 +2089,7 @@ function contextIcon(id) {
     'copy-image-url': 'copy', 'save-image': 'download', 'save-media': 'download', 'copy-media-url': 'copy', pip: 'pip',
     undo: 'back', redo: 'forward', cut: 'x', copy: 'copy', paste: 'clipboard', 'select-all': 'check',
     'search-selection': 'search', back: 'back', forward: 'forward', reload: 'reload',
-    'save-page': 'download', print: 'print', inspect: 'code'
+    'save-page': 'download', 'zrzut-strony': 'camera', print: 'print', inspect: 'code'
   };
   return map[id] || null;
 }

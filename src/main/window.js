@@ -2216,6 +2216,7 @@ class AppWindow {
         case 'd': this.toggleBookmark(); return stop();
         case 'h': this.newTab({ url: 'nazuna://history' }); return stop();
         case 'j': this.toggleDownloadsPanel(); return stop();
+        case ',': this.newTab({ url: 'nazuna://settings' }); return stop();
         case 'p': { const t = this.activeTab(); if (t) t.wc.print({}, () => {}); return stop(); }
         case 'tab': this.cycleTab(1); return stop();
         case '0': this.setZoom(1); return stop();
@@ -2239,6 +2240,8 @@ class AppWindow {
         case 'tab': this.cycleTab(-1); return stop();
         case 'o': this.newTab({ url: 'nazuna://bookmarks' }); return stop();
         case 'm': this.toggleMute(); return stop();
+        case 's': this.zrzutStrony(); return stop();
+        case ']': case '}': this.przelaczPip(); return stop();
         case 'delete': this.newTab({ url: 'nazuna://settings' }); return stop();
         default: break;
       }
@@ -2269,6 +2272,14 @@ class AppWindow {
     else data.addBookmark({ title: t.title, url: t.url, parent: 'menu' });
     this.scheduleSync();
     broadcastAll('bookmarks:changed');
+  }
+
+  /* Zrzut calej strony z aktywnej karty do pliku (zrzutStrony.js). Wynik
+     pokazuje powiadomienie w rogu okna, z przyciskami do otwarcia pliku. */
+  async zrzutStrony() {
+    const wynik = await require('./zrzutStrony').zrob(this);
+    if (wynik && !wynik.anulowano && this.win && !this.win.isDestroyed()) this.pokazToast('zrzut:wynik', wynik);
+    return wynik;
   }
 
   /* Obraz w obrazie dla aktywnej karty: otwiera okienko z filmem albo je
@@ -2585,6 +2596,7 @@ function buildContextMenu(appWindow, tab, params) {
     add({ id: 'reload', label: 'Odśwież', accel: 'F5' });
     sep();
     add({ id: 'save-page', label: 'Zapisz stronę jako...' });
+    add({ id: 'zrzut-strony', label: 'Zrzut całej strony', accel: 'Ctrl+Shift+S' });
     add({ id: 'print', label: 'Drukuj...', accel: 'Ctrl+P' });
     sep();
   }
@@ -2609,6 +2621,7 @@ function runContextAction(appWindow, id) {
     case 'save-link': downloads.zapiszJako(wc); wc.downloadURL(params.linkURL); break;
     case 'open-image': appWindow.newTab({ url: params.srcURL, background: true }); break;
     case 'pip': appWindow.przelaczPip(params.frame || null); break;
+    case 'zrzut-strony': appWindow.zrzutStrony(); break;
     case 'copy-image': wc.copyImageAt(params.x, params.y); break;
     case 'copy-image-url': clipboard.writeText(params.srcURL); break;
     case 'save-image': case 'save-media': downloads.zapiszJako(wc); wc.downloadURL(params.srcURL); break;
@@ -3122,7 +3135,7 @@ try {
    razu we wszystkich otwartych kartach, tak samo zmiana kafelkow nowej karty,
    gdy kilka okien ma otwarte "Nowa karta" naraz. */
 /* Kanaly, ktore pokazuja powiadomienie w rogu okna (patrz pokazToast). */
-const KANALY_POWIADOMIEN = new Set(['update:status', 'download-blocked', 'popup-blocked', 'toast:rozszerzenie']);
+const KANALY_POWIADOMIEN = new Set(['update:status', 'download-blocked', 'popup-blocked', 'toast:rozszerzenie', 'zrzut:wynik']);
 // 'haslo:pytanie' (propozycja zapisania hasla) trafia tylko do warstwy powiadomien,
 // bezposrednio przez pokazToast - pasek nie dostaje loginu.
 

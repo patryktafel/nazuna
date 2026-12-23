@@ -794,6 +794,7 @@ function menuAction(win, id, value) {
     case 'welcome': win.newTab({ url: 'nazuna://welcome' }); break;
     case 'find': win.openFind(); break;
     case 'print': { const t = win.activeTab(); if (t) t.wc.print({}, () => {}); break; }
+    case 'zrzut-strony': win.zrzutStrony(); break;
     case 'devtools': { const t = win.activeTab(); if (t) t.wc.toggleDevTools(); break; }
     case 'fullscreen': win.toggleFullScreen(); break;
     case 'zoom-in': win.stepZoom(1); break;
